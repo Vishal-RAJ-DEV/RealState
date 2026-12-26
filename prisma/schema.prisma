@@ -192,6 +192,7 @@ enum PlotType {
   COMMERCIAL
   AGRICULTURAL
   INDUSTRIAL
+  UNSPECIFIED
 }
 
 enum SharingType {
