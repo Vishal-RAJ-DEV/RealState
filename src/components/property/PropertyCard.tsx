@@ -1,5 +1,6 @@
 'use client';
 
+import { formatAmount } from '@/lib/listing-values';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -16,17 +17,7 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
   const { state, toggleSave } = useApp();
   const isSaved = state.savedProperties.includes(property.id);
 
-  const formatPrice = (price: number) => {
-    if (price >= 1000000) {
-      return `$${(price / 1000000).toFixed(1)}M`;
-    }
-    if (price >= 1000) {
-      return `$${(price / 1000).toFixed(0)}K`;
-    }
-    return `$${price}`;
-  };
-
-  const priceSuffix = property.type === 'PG_ROOM' ? '/mo' : '';
+  const priceSuffix = property.listingType === 'Rent' ? '/mo' : '';
 
   return (
     <motion.div
@@ -40,7 +31,7 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
         <div className="bg-white rounded-2xl overflow-hidden shadow-subtle hover:shadow-card transition-shadow duration-300">
           <div className="relative aspect-[4/3] overflow-hidden">
               <Image
-                src={property.images[0] || '/images/placeholder.jpg'}
+                src={property.images[0] || '/images/placeholder.svg'}
                 alt={property.title}
                 fill
                 className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -103,7 +94,7 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
               {property.type === 'PLOT' && (
                 <div className="flex items-center gap-1">
                   <Maximize size={14} />
-                  <span>{property.sqft.toLocaleString()} sqft</span>
+                  <span>{property.sqft.toLocaleString('en-IN', { maximumFractionDigits: 2 })} sqft</span>
                 </div>
               )}
               {property.type === 'PG_ROOM' && (
@@ -114,7 +105,7 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
                   </div>
                   <div className="flex items-center gap-1">
                     <Maximize size={14} />
-                    <span>{property.sqft > 0 ? `${property.sqft} sqft` : 'N/A'}</span>
+                    <span>{property.sqft > 0 ? `${property.sqft.toLocaleString('en-IN', { maximumFractionDigits: 2 })} sqft` : 'N/A'}</span>
                   </div>
                 </>
               )}
@@ -122,11 +113,11 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
 
             <div className="flex items-baseline justify-between pt-3 border-t border-border-subtle">
               <span className="text-xl font-bold text-charcoal font-sans">
-                {formatPrice(property.price)}{priceSuffix}
+                {formatAmount(property.price)}{priceSuffix}
               </span>
               {property.sqft > 0 && property.type !== 'PG_ROOM' && (
                 <span className="text-sm text-muted-foreground">
-                  ${Math.round(property.price / property.sqft).toLocaleString()}/sqft
+                  {formatAmount(property.pricePerSqft)}/sqft
                 </span>
               )}
             </div>

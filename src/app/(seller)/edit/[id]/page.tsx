@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -10,7 +10,16 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/store/PropertyContext';
 import { plotAmenitiesList, flatAmenitiesList, pgAmenitiesList, areaUnits } from '@/data/properties';
-import type { Property, PropertyDetailPlot, PropertyDetailFlat, PropertyDetailPG } from '@/types';
+import { areaLabel, listingStatuses, statusLabels } from '@/lib/listing-values';
+import type { Property } from '@/types';
+
+// The API treats omitted fields as unchanged and explicit nulls as clears.
+function changedFields(original: object, next: Record<string, unknown>) {
+  const previous = new Map(Object.entries(original));
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) =>
+    JSON.stringify(value ?? null) !== JSON.stringify(previous.get(key) ?? null)
+  ));
+}
 
 function getAmenityList(type: string) {
   switch (type) {
@@ -41,9 +50,10 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
   const [address, setAddress] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
-  const [status, setStatus] = useState<'Active' | 'Sold' | 'Rented'>('Active');
+  const original = useRef<Property | null>(null);
+  const [status, setStatus] = useState<Property['status']>('ACTIVE');
   const [propertyType, setPropertyType] = useState('');
-  const [listingFor, setListingFor] = useState('');
+  const [listingFor, setListingFor] = useState<'SALE' | 'RENT'>('SALE');
 
   const [plotForm, setPlotForm] = useState({
     plotType: 'RESIDENTIAL',
@@ -51,13 +61,8 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
     areaUnit: 'SQ_YARD',
     length: '',
     width: '',
-    facing: '',
-    roadWidth: '',
-    nearPlaces: [] as string[],
-    nearPlaceInput: '',
     boundaryWall: false,
     waterAvailable: false,
-    electricityAvailable: false,
   });
 
   const [flatForm, setFlatForm] = useState({
@@ -71,37 +76,28 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
     furnished: '',
     facing: '',
     age: '',
-    balconies: 0,
-    parking: false,
   });
 
   const [pgForm, setPgForm] = useState({
-    roomSize: '',
     areaUnit: 'SQ_FT',
     sharingType: 'SINGLE',
     totalBeds: '',
     availableBeds: '',
     genderPreference: 'ANY',
-    attachedBathroom: false,
-    balcony: false,
-    furnished: false,
-    foodAvailable: false,
-    foodType: '',
-    monthlyRent: '',
     securityDeposit: '',
-    maintenanceCharge: '',
   });
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const property = await fetchPropertyById(params.id) as any;
+      const property = await fetchPropertyById(params.id);
       if (!property) {
         setNotFound(true);
         setLoading(false);
         return;
       }
 
+      original.current = property;
       setTitle(property.title);
       setDescription(property.description);
       setPrice(String(property.price));
@@ -122,13 +118,8 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
           areaUnit: d.areaUnit,
           length: d.length ? String(d.length) : '',
           width: d.width ? String(d.width) : '',
-          facing: d.facing || '',
-          roadWidth: d.roadWidth ? String(d.roadWidth) : '',
-          nearPlaces: d.nearPlaces || [],
-          nearPlaceInput: '',
           boundaryWall: d.boundaryWall,
           waterAvailable: d.waterAvailable,
-          electricityAvailable: d.electricityAvailable,
         });
       }
 
@@ -145,28 +136,18 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
           furnished: d.furnished || '',
           facing: d.facing || '',
           age: d.age != null ? String(d.age) : '',
-          balconies: d.balconies || 0,
-          parking: d.parking || false,
         });
       }
 
       if (property.type === 'PG_ROOM' && property.details && 'sharingType' in property.details) {
         const d = property.details;
         setPgForm({
-          roomSize: d.roomSize ? String(d.roomSize) : '',
           areaUnit: d.areaUnit || 'SQ_FT',
           sharingType: d.sharingType,
           totalBeds: d.totalBeds ? String(d.totalBeds) : '',
           availableBeds: d.availableBeds != null ? String(d.availableBeds) : '',
           genderPreference: d.genderPreference,
-          attachedBathroom: d.attachedBathroom,
-          balcony: d.balcony,
-          furnished: d.furnished,
-          foodAvailable: d.foodAvailable,
-          foodType: d.foodType || '',
-          monthlyRent: String(d.monthlyRent),
           securityDeposit: d.securityDeposit != null ? String(d.securityDeposit) : '',
-          maintenanceCharge: d.maintenanceCharge != null ? String(d.maintenanceCharge) : '',
         });
       }
 
@@ -215,91 +196,57 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
     setImages(prev => prev.filter((_, i) => i !== index));
   };
 
-  const addNearPlace = () => {
-    if (plotForm.nearPlaceInput.trim()) {
-      setPlotForm(prev => ({
-        ...prev,
-        nearPlaces: [...prev.nearPlaces, prev.nearPlaceInput.trim()],
-        nearPlaceInput: '',
-      }));
-    }
-  };
-
-  const buildPayload = () => {
-    const base: any = {
-      title,
-      description,
-      price: Number(price),
-      type: propertyType,
-      listingFor,
-      city,
-      locality,
-      address: address || undefined,
-      images,
+  const buildPayload = (property: Property) => {
+    const changes = changedFields(property, {
+      title, description, city, locality, address: address.trim(), images, status,
       amenities: selectedAmenities,
-      status: status.toUpperCase(),
-    };
-
-    if (propertyType === 'PLOT') {
-      base.details = {
+      ...(property.type === 'PG_ROOM' ? {} : { price: Number(price) }),
+    });
+    const optionalNumber = (value: string) => value === '' ? null : Number(value);
+    let fields: Record<string, unknown>;
+    if (property.type === 'PLOT') {
+      fields = {
         plotType: plotForm.plotType,
         area: Number(plotForm.area),
-        areaUnit: plotForm.areaUnit,
-        length: plotForm.length ? Number(plotForm.length) : undefined,
-        width: plotForm.width ? Number(plotForm.width) : undefined,
-        facing: plotForm.facing || undefined,
-        roadWidth: plotForm.roadWidth ? Number(plotForm.roadWidth) : undefined,
-        nearPlaces: plotForm.nearPlaces,
+        length: optionalNumber(plotForm.length),
+        width: optionalNumber(plotForm.width),
         boundaryWall: plotForm.boundaryWall,
         waterAvailable: plotForm.waterAvailable,
-        electricityAvailable: plotForm.electricityAvailable,
       };
-    }
-
-    if (propertyType === 'FLAT') {
-      base.details = {
+    } else if (property.type === 'FLAT') {
+      fields = {
         bedrooms: flatForm.bedrooms,
         bathrooms: flatForm.bathrooms,
-        carpetArea: flatForm.carpetArea ? Number(flatForm.carpetArea) : undefined,
-        builtUpArea: flatForm.builtUpArea ? Number(flatForm.builtUpArea) : undefined,
-        areaUnit: flatForm.areaUnit || undefined,
-        floor: flatForm.floor ? Number(flatForm.floor) : undefined,
-        totalFloors: flatForm.totalFloors ? Number(flatForm.totalFloors) : undefined,
-        furnished: flatForm.furnished || undefined,
-        facing: flatForm.facing || undefined,
-        age: flatForm.age ? Number(flatForm.age) : undefined,
-        balconies: flatForm.balconies,
-        parking: flatForm.parking,
+        carpetArea: optionalNumber(flatForm.carpetArea),
+        builtUpArea: optionalNumber(flatForm.builtUpArea),
+        floor: optionalNumber(flatForm.floor),
+        totalFloors: optionalNumber(flatForm.totalFloors),
+        furnished: flatForm.furnished || null,
+        facing: flatForm.facing || null,
+        age: optionalNumber(flatForm.age),
       };
-    }
-
-    if (propertyType === 'PG_ROOM') {
-      base.details = {
-        roomSize: pgForm.roomSize ? Number(pgForm.roomSize) : undefined,
-        areaUnit: pgForm.areaUnit || undefined,
+    } else {
+      fields = {
+        monthlyRent: Number(price),
         sharingType: pgForm.sharingType,
-        totalBeds: pgForm.totalBeds ? Number(pgForm.totalBeds) : undefined,
-        availableBeds: pgForm.availableBeds ? Number(pgForm.availableBeds) : undefined,
         genderPreference: pgForm.genderPreference,
-        attachedBathroom: pgForm.attachedBathroom,
-        balcony: pgForm.balcony,
-        furnished: pgForm.furnished,
-        foodAvailable: pgForm.foodAvailable,
-        foodType: pgForm.foodType || undefined,
-        monthlyRent: Number(pgForm.monthlyRent),
-        securityDeposit: pgForm.securityDeposit ? Number(pgForm.securityDeposit) : undefined,
-        maintenanceCharge: pgForm.maintenanceCharge ? Number(pgForm.maintenanceCharge) : undefined,
+        totalBeds: optionalNumber(pgForm.totalBeds),
+        availableBeds: optionalNumber(pgForm.availableBeds),
+        securityDeposit: optionalNumber(pgForm.securityDeposit),
       };
     }
-
-    return base;
+    const details = changedFields(property.details ?? {}, fields);
+    if (Object.keys(details).length) changes.details = details;
+    return changes;
   };
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setSubmitError('');
     try {
-      await updateProperty(params.id, buildPayload());
+      if (!original.current) throw new Error('Reload this listing before editing.');
+      const changes = buildPayload(original.current);
+      if (Object.keys(changes).length) await updateProperty(params.id, changes);
       router.push('/dashboard');
     } catch (error: any) {
       setSubmitError(error?.message || 'Failed to update property.');
@@ -347,7 +294,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
         </div>
       </div>
 
-      <div className="pt-20 pb-32 px-4 sm:px-6 lg:px-10">
+      <div className="pt-20 pb-48 lg:pb-32 px-4 sm:px-6 lg:px-10">
         <div className="max-w-2xl mx-auto space-y-6">
           <div>
             <label className="block text-sm font-medium text-charcoal mb-2">Property Title</label>
@@ -361,7 +308,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-2">Price</label>
+              <label className="block text-sm font-medium text-charcoal mb-2">{listingFor === 'RENT' ? 'Monthly Rent (₹)' : 'Total Price (₹)'}</label>
               <input
                 type="number"
                 value={price}
@@ -372,7 +319,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
             <div>
               <label className="block text-sm font-medium text-charcoal mb-2">Status</label>
               <div className="flex bg-white border border-border-subtle rounded-lg overflow-hidden">
-                {(['Active', 'Sold', 'Rented'] as const).map((s) => (
+                {listingStatuses(listingFor).map((s) => (
                   <button
                     key={s}
                     onClick={() => setStatus(s)}
@@ -380,7 +327,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
                       status === s ? 'bg-charcoal text-cream' : 'text-charcoal hover:bg-charcoal/5'
                     }`}
                   >
-                    {s}
+                    {statusLabels[s]}
                   </button>
                 ))}
               </div>
@@ -439,6 +386,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
                     onChange={(e) => setPlotForm(prev => ({ ...prev, plotType: e.target.value }))}
                     className="w-full h-12 px-4 bg-white border border-border-subtle rounded-lg text-charcoal outline-none focus:border-charcoal transition-colors"
                   >
+                    {plotForm.plotType === 'UNSPECIFIED' && <option value="UNSPECIFIED">Unspecified</option>}
                     <option value="RESIDENTIAL">Residential</option>
                     <option value="COMMERCIAL">Commercial</option>
                     <option value="AGRICULTURAL">Agricultural</option>
@@ -446,7 +394,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">Area</label>
+                  <label className="block text-sm font-medium text-charcoal mb-2">Area ({areaLabel(plotForm.areaUnit)})</label>
                   <input
                     type="number"
                     value={plotForm.area}
@@ -537,7 +485,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">Carpet Area</label>
+                  <label className="block text-sm font-medium text-charcoal mb-2">Carpet Area ({areaLabel(flatForm.areaUnit)})</label>
                   <input
                     type="number"
                     value={flatForm.carpetArea}
@@ -546,7 +494,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">Built-up Area</label>
+                  <label className="block text-sm font-medium text-charcoal mb-2">Built-up Area ({areaLabel(flatForm.areaUnit)})</label>
                   <input
                     type="number"
                     value={flatForm.builtUpArea}
@@ -620,15 +568,15 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
             <div className="space-y-4">
               <h3 className="font-serif text-lg text-charcoal">PG Details</h3>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">Monthly Rent</label>
-                  <input
-                    type="number"
-                    value={pgForm.monthlyRent}
-                    onChange={(e) => setPgForm(prev => ({ ...prev, monthlyRent: e.target.value }))}
-                    className="w-full h-12 px-4 bg-white border border-border-subtle rounded-lg text-charcoal outline-none focus:border-charcoal transition-colors"
-                  />
-                </div>
+                {(['totalBeds', 'availableBeds'] as const).map(field => (
+                  <label key={field} className="text-sm font-medium text-charcoal">
+                    {field === 'totalBeds' ? 'Total Beds' : 'Available Beds'}
+                    <input type="number" min={field === 'totalBeds' ? 1 : 0}
+                      value={pgForm[field]}
+                      onChange={e => setPgForm(prev => ({ ...prev, [field]: e.target.value }))}
+                      className="mt-2 w-full h-12 px-4 bg-white border border-border-subtle rounded-lg" />
+                  </label>
+                ))}
                 <div>
                   <label className="block text-sm font-medium text-charcoal mb-2">Sharing Type</label>
                   <select
@@ -692,6 +640,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
 
           <div>
             <label className="block text-sm font-medium text-charcoal mb-2">Photos</label>
+            {images.length === 0 && <p role="alert">Add at least one photo to save changes.</p>}
             {images.length < 8 && (
               <button
                 onClick={handleImageUpload}
@@ -726,7 +675,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-border-subtle p-4">
+      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 z-40 bg-white border-t border-border-subtle p-4">
         <div className="max-w-2xl mx-auto flex gap-3">
           <button
             onClick={() => router.back()}
@@ -736,7 +685,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
           </button>
           <button
             onClick={handleSubmit}
-            disabled={isSubmitting || !title}
+            disabled={isSubmitting || !title || images.length === 0}
             className="flex-1 py-3.5 bg-crimson text-white rounded-xl font-medium hover:bg-crimson/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {isSubmitting ? (

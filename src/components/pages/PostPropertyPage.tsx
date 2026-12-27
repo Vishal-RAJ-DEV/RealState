@@ -76,7 +76,6 @@ export default function PostPropertyPage() {
     age: '',
     balconies: 0,
     parking: false,
-    roomSize: '' as string,
   });
 
   const [pgForm, setPgForm] = useState({
@@ -91,7 +90,6 @@ export default function PostPropertyPage() {
     furnished: false,
     foodAvailable: false,
     foodType: '',
-    monthlyRent: '',
     securityDeposit: '',
     maintenanceCharge: '',
   });
@@ -207,7 +205,6 @@ export default function PostPropertyPage() {
           age: toNumber(flatForm.age),
           balconies: flatForm.balconies,
           parking: flatForm.parking,
-          roomSize: flatForm.roomSize || undefined,
         },
       };
     }
@@ -215,7 +212,6 @@ export default function PostPropertyPage() {
     if (propertyType === 'PG_ROOM') {
       return {
         ...base,
-        price: toNumber(pgForm.monthlyRent) as number,
         details: {
           roomSize: toNumber(pgForm.roomSize),
           areaUnit: pgForm.areaUnit || undefined,
@@ -228,7 +224,7 @@ export default function PostPropertyPage() {
           furnished: pgForm.furnished,
           foodAvailable: pgForm.foodAvailable,
           foodType: pgForm.foodType || undefined,
-          monthlyRent: toNumber(pgForm.monthlyRent) as number,
+          monthlyRent: toNumber(price) as number,
           securityDeposit: toNumber(pgForm.securityDeposit),
           maintenanceCharge: toNumber(pgForm.maintenanceCharge),
         },
@@ -248,7 +244,7 @@ export default function PostPropertyPage() {
     } catch (error: any) {
       if (error?.fieldErrors && typeof error.fieldErrors === 'object') {
         setFieldErrors(error.fieldErrors);
-        setSubmitError('Please fix the highlighted errors below.');
+        setSubmitError('Check these fields before posting.');
       } else {
         setSubmitError(error?.message || 'Failed to create property. Please try again.');
       }
@@ -272,7 +268,7 @@ export default function PostPropertyPage() {
     : propertyType === 'FLAT'
       ? flatForm.bedrooms >= 1 && flatForm.bathrooms >= 1
       : pgForm.sharingType.trim().length > 0 &&
-        (toNumber(pgForm.monthlyRent) as number) > 0;
+        (toNumber(price) as number) > 0;
 
   const canSubmit = images.length > 0;
 
@@ -328,6 +324,7 @@ export default function PostPropertyPage() {
                       <button
                         key={type.value}
                         onClick={() => {
+                          if (type.value !== propertyType) setSelectedAmenities([]);
                           setPropertyType(type.value);
                           if (type.value === 'PLOT') setListingFor('SALE');
                           if (type.value === 'PG_ROOM') setListingFor('RENT');
@@ -396,7 +393,7 @@ export default function PostPropertyPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-charcoal mb-2">
-                    Price {propertyType === 'PG_ROOM' ? '(Monthly Rent)' : '(Total Price)'}
+                    {listingFor === 'RENT' ? 'Monthly Rent (₹)' : 'Total Price (₹)'}
                   </label>
                   <input
                     type="number"
@@ -874,16 +871,6 @@ export default function PostPropertyPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-charcoal mb-2">Monthly Rent *</label>
-                    <input
-                      type="number"
-                      value={pgForm.monthlyRent}
-                      onChange={(e) => setPgForm(prev => ({ ...prev, monthlyRent: e.target.value }))}
-                      placeholder="e.g., 9000"
-                      className="w-full h-12 px-4 bg-white border border-border-subtle rounded-lg text-charcoal placeholder:text-charcoal/40 outline-none focus:border-charcoal transition-colors"
-                    />
-                  </div>
                   <div>
                     <label className="block text-sm font-medium text-charcoal mb-2">Security Deposit</label>
                     <input

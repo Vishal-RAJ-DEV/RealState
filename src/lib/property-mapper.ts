@@ -1,10 +1,13 @@
+import { toSquareFeet } from "./listing-values";
 import type { PropertyWithDetails } from "@/types";
 
 export function mapPropertyToFrontend(property: PropertyWithDetails) {
-  const images = property.images.length > 0 ? property.images : ['/images/placeholder.jpg'];
+  const images = property.images;
 
   const details = mapDetails(property);
 
+  const price = property.type === "PG_ROOM" && property.pgDetails
+    ? property.pgDetails.monthlyRent : property.price;
   const primaryArea = getPrimaryArea(property);
 
   return {
@@ -13,11 +16,11 @@ export function mapPropertyToFrontend(property: PropertyWithDetails) {
     description: property.description,
     type: property.type,
     listingType: property.listingFor === 'SALE' ? 'Sale' : 'Rent',
-    price: property.price,
+    price,
     location: `${property.city}, ${property.locality}`.trim().replace(/^, /, '').replace(/,$/, ''),
     city: property.city,
     locality: property.locality,
-    address: property.address || `${property.city}, ${property.locality}`,
+    address: property.address ?? '',
     latitude: property.latitude,
     longitude: property.longitude,
     images,
@@ -36,7 +39,7 @@ export function mapPropertyToFrontend(property: PropertyWithDetails) {
     beds: getBeds(property),
     baths: getBaths(property),
     sqft: primaryArea,
-    pricePerSqft: primaryArea && primaryArea > 0 ? Math.round(property.price / primaryArea) : 0,
+    pricePerSqft: primaryArea && primaryArea > 0 ? Math.round(price / primaryArea) : 0,
     details,
   };
 }
@@ -63,13 +66,14 @@ function getBaths(property: PropertyWithDetails): number {
 
 function getPrimaryArea(property: PropertyWithDetails): number {
   if (property.type === 'PLOT' && property.plotDetails) {
-    return property.plotDetails.area;
+    return toSquareFeet(property.plotDetails.area, property.plotDetails.areaUnit);
   }
   if (property.type === 'FLAT' && property.flatDetails) {
-    return property.flatDetails.builtUpArea ?? property.flatDetails.carpetArea ?? 0;
+    const flat = property.flatDetails;
+    return toSquareFeet(flat.builtUpArea ?? flat.carpetArea, flat.areaUnit);
   }
   if (property.type === 'PG_ROOM' && property.pgDetails) {
-    return property.pgDetails.roomSize ?? 0;
+    return toSquareFeet(property.pgDetails.roomSize, property.pgDetails.areaUnit);
   }
   return 0;
 }

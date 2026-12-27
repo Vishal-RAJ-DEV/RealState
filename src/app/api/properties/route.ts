@@ -4,21 +4,7 @@ import { db } from "@/lib/prisma";
 import { propertySchema } from "@/lib/validations";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
 
-const propertyInclude = {
-  seller: {
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      image: true,
-      createdAt: true,
-    },
-  },
-  _count: { select: { leads: true } },
-  plotDetails: true,
-  flatDetails: true,
-  pgDetails: true,
-};
+import { flatData, propertyInclude, writeError } from "@/lib/property-writes";
 
 export async function GET(request: Request) {
   try {
@@ -153,112 +139,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const json = await request.json();
-    const validated = propertySchema.parse(json);
+    const listing = propertySchema.parse(await request.json());
+    const { details, ...common } = listing;
+    const subtype = listing.type === "PLOT"
+      ? { plotDetails: { create: listing.details } }
+      : listing.type === "FLAT"
+        ? { flatDetails: { create: flatData(listing.details) } }
+        : { pgDetails: { create: listing.details } };
 
-    if (validated.type === "PG_ROOM") {
-      validated.price = validated.details.monthlyRent;
-    }
-
-    const property = await db.$transaction(async (tx) => {
-      const created = await tx.property.create({
-        data: {
-          title: validated.title,
-          description: validated.description,
-          type: validated.type,
-          listingFor: validated.listingFor,
-          price: validated.price,
-          city: validated.city,
-          locality: validated.locality,
-          address: validated.address ?? null,
-          latitude: validated.latitude ?? null,
-          longitude: validated.longitude ?? null,
-          images: validated.images ?? [],
-          amenities: validated.amenities ?? [],
-          sellerId: session.user.id,
-          status: "ACTIVE",
-        },
-      });
-
-      if (validated.type === "PLOT") {
-        await tx.plotDetails.create({
-          data: {
-            propertyId: created.id,
-            plotType: validated.details.plotType,
-            area: validated.details.area,
-            areaUnit: validated.details.areaUnit,
-            length: validated.details.length ?? null,
-            width: validated.details.width ?? null,
-            facing: validated.details.facing ?? null,
-            roadWidth: validated.details.roadWidth ?? null,
-            nearPlaces: validated.details.nearPlaces ?? [],
-            boundaryWall: validated.details.boundaryWall ?? false,
-            waterAvailable: validated.details.waterAvailable ?? false,
-            electricityAvailable: validated.details.electricityAvailable ?? false,
-          },
-        });
-      } else if (validated.type === "FLAT") {
-        await tx.flatDetails.create({
-          data: {
-            propertyId: created.id,
-            bedrooms: validated.details.bedrooms,
-            bathrooms: validated.details.bathrooms,
-            carpetArea: validated.details.carpetArea ?? null,
-            builtUpArea: validated.details.builtUpArea ?? null,
-            areaUnit: validated.details.areaUnit ?? null,
-            floor: validated.details.floor ?? null,
-            totalFloors: validated.details.totalFloors ?? null,
-            furnished: validated.details.furnished ?? null,
-            facing: validated.details.facing ?? null,
-            age: validated.details.age ?? null,
-            balconies: validated.details.balconies ?? null,
-            parking: validated.details.parking ?? false,
-            roomSize: validated.details.roomSize ?? null,
-          },
-        });
-      } else if (validated.type === "PG_ROOM") {
-        await tx.pGDetails.create({
-          data: {
-            propertyId: created.id,
-            roomSize: validated.details.roomSize ?? null,
-            areaUnit: validated.details.areaUnit ?? null,
-            sharingType: validated.details.sharingType,
-            totalBeds: validated.details.totalBeds ?? null,
-            availableBeds: validated.details.availableBeds ?? null,
-            genderPreference: validated.details.genderPreference,
-            attachedBathroom: validated.details.attachedBathroom ?? false,
-            balcony: validated.details.balcony ?? false,
-            furnished: validated.details.furnished ?? false,
-            foodAvailable: validated.details.foodAvailable ?? false,
-            foodType: validated.details.foodType ?? null,
-            monthlyRent: validated.details.monthlyRent,
-            securityDeposit: validated.details.securityDeposit ?? null,
-            maintenanceCharge: validated.details.maintenanceCharge ?? null,
-          },
-        });
-      }
-
-      return tx.property.findUnique({
-        where: { id: created.id },
-        include: propertyInclude,
-      });
+    // A nested write commits the listing and its matching detail row together.
+    const property = await db.property.create({
+      data: { ...common, sellerId: session.user.id, ...subtype },
+      include: propertyInclude,
     });
-
-    return NextResponse.json(mapPropertyToFrontend(property!), { status: 201 });
-  } catch (error: any) {
-    if (error.name === "ZodError") {
-      return NextResponse.json(
-        { error: "Invalid input data", details: error.flatten().fieldErrors },
-        { status: 400 }
-      );
-    }
-    console.error("Error creating property:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to create property.",
-        details: error.message || "Unknown error",
-      },
-      { status: 500 },
-    );
+    return NextResponse.json(mapPropertyToFrontend(property), { status: 201 });
+  } catch (error) {
+    return writeError(error);
   }
 }
