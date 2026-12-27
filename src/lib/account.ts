@@ -9,12 +9,14 @@ export const profileSchema = z.strictObject({
   phone: phoneSchema,
 });
 
+export const passwordSchema = z.string().min(8, "Use at least 8 characters")
+    .refine(value => value.trim().length > 0, "Password cannot be blank")
+    .refine(value => new TextEncoder().encode(value).length <= 72, "Use at most 72 bytes for the password");
+
 export const registerSchema = profileSchema.extend({
   email: emailSchema.toLowerCase(),
   phone: phoneSchema.optional(),
-  password: z.string().min(8, "Use at least 8 characters")
-    .refine(value => value.trim().length > 0, "Password cannot be blank")
-    .refine(value => new TextEncoder().encode(value).length <= 72, "Use at most 72 bytes for the password"),
+  password: passwordSchema,
 });
 
 // Existing accounts can have passwords created under the previous signup rules.

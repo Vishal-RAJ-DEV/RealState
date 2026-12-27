@@ -1,3 +1,5 @@
+import { sendLink } from "@/lib/account-actions";
+import { allow } from "@/lib/limits";
 import { Prisma } from "@prisma/client";
 import { invalidBody } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,6 +21,9 @@ export async function POST(req: NextRequest) {
 
     const { name, email, phone, password } = validated.data;
 
+    if (!await allow("signup", email, 5)) {
+      return NextResponse.json({ error: "Please try again in 15 minutes." }, { status: 429 });
+    }
     const existingUser = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } });
     if (existingUser) {
       return NextResponse.json(
@@ -44,6 +49,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    await sendLink(user, "verify").catch(() => console.error("Verification email unavailable"));
     return NextResponse.json(
       { message: "Account created successfully", user },
       { status: 201 }

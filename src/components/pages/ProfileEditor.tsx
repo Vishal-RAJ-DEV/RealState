@@ -1,5 +1,6 @@
 'use client';
 
+import AccountForm from './AccountForm';
 import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { profileSchema } from '@/lib/account';
@@ -62,6 +63,14 @@ export default function ProfileEditor() {
           </button>
         </form>
       )}
+      <details className="mt-2 max-w-lg">
+        <summary className="cursor-pointer text-charcoal">Account security</summary>
+        <div className="bg-white rounded-xl p-4 mt-2 grid gap-4">
+          <p className="break-all">{data.user.email} · {data.user.verified ? 'Verified' : 'Unverified'}</p>
+          {!data.user.verified && <AccountForm action="resend" />}
+          {data.user.hasPassword && <AccountForm action="change" />}
+        </div>
+      </details>
       {message && <p role="status" className="mt-2">{message}</p>}
     </div>
   );

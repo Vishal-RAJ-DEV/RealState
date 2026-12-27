@@ -15,13 +15,25 @@ import {
 import { useApp } from '@/store/PropertyContext';
 import PropertyCard from '@/components/property/PropertyCard';
 
+type Stage = 'NEW' | 'CONTACTED' | 'CLOSED';
+type Inquiry = {
+  id: string; status: Stage; readAt: string | null; createdAt: string; message: string | null;
+  buyer: { name: string; email: string; phone: string };
+  property: { id: string; title: string; price: number; city: string; image: string | null };
+};
+
 export default function DashboardPage() {
   const router = useRouter();
   const { state, logout, savedLoading, savedError, getSavedProperties, deleteProperty, updateProperty } = useApp();
   const savedProperties = getSavedProperties();
   const [showMenu, setShowMenu] = useState<string | null>(null);
   const [myListings, setMyListings] = useState<Property[]>([]);
-  const [leads, setLeads] = useState<any[]>([]);
+  const [leads, setLeads] = useState<Inquiry[]>([]);
+  const [stage, setStage] = useState('ALL');
+  const [inboxError, setInboxError] = useState('');
+  const [updating, setUpdating] = useState(false);
+  const unread = leads.filter(lead => !lead.readAt).length;
+  const visible = leads.filter(lead => stage === 'ALL' || (stage === 'UNREAD' ? !lead.readAt : lead.status === stage));
   const [showLeads, setShowLeads] = useState(false);
   const [mutationError, setMutationError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -34,10 +46,6 @@ export default function DashboardPage() {
           const data = await res.json();
           setMyListings(data.properties);
         }
-        const leadsRes = await fetch('/api/leads/received');
-        if (leadsRes.ok) {
-          setLeads(await leadsRes.json());
-        }
       } catch (error) {
         console.error('Error fetching my listings:', error);
       } finally {
@@ -46,6 +54,62 @@ export default function DashboardPage() {
     };
     fetchMyListings();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    async function loadInbox() {
+      if (pending || updating || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch('/api/leads/received', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const rows = await response.json();
+        if (!controller.signal.aborted) {
+          setLeads(rows);
+          setInboxError('');
+        }
+      } catch {
+        if (!controller.signal.aborted) setInboxError('Could not refresh inquiries.');
+      } finally {
+        pending = false;
+      }
+    }
+    loadInbox();
+    const timer = setInterval(loadInbox, 60000);
+    document.addEventListener('visibilitychange', loadInbox);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', loadInbox);
+    };
+  }, [updating]);
+
+  useEffect(() => {
+    if (window.location.hash === '#inquiries') {
+      setShowLeads(true);
+      document.getElementById('inquiries')?.scrollIntoView();
+    }
+  }, []);
+
+  async function updateLead(id: string, change: { status?: Stage; read?: boolean }) {
+    setUpdating(true);
+    setMutationError('');
+    try {
+      const response = await fetch('/api/leads/received', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...change }),
+      });
+      if (!response.ok) throw new Error();
+      setLeads(rows => rows.map(row => row.id === id ? {
+        ...row, status: change.status ?? row.status, readAt: change.read === false ? null : new Date().toISOString(),
+      } : row));
+    } catch {
+      setMutationError('Could not update inquiry. Try again.');
+    } finally {
+      setUpdating(false);
+    }
+  }
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this property? This action cannot be undone.')) return;
@@ -62,7 +126,7 @@ export default function DashboardPage() {
   const displayStats = [
     { label: 'My Listings', value: myListings.length, icon: Building2, color: 'bg-crimson/10 text-crimson' },
     { label: 'Total Views', value: myListings.reduce((sum, p) => sum + p.views, 0), icon: Eye, color: 'bg-blue-50 text-blue-600' },
-    { label: 'Inquiries', value: myListings.reduce((sum, p) => sum + p.leads, 0), icon: Phone, color: 'bg-green-50 text-green-600' },
+    { label: 'Inquiries', value: leads.length, icon: Phone, color: 'bg-green-50 text-green-600' },
     { label: 'Saved', value: savedProperties.length, icon: Heart, color: 'bg-amber-50 text-amber-600' },
   ];
 
@@ -99,11 +163,16 @@ export default function DashboardPage() {
               </Link>
               <button
                 type="button"
-                aria-label="Notifications"
+                aria-label={`Notifications, ${unread} unread`}
+                onClick={() => {
+                  setStage(unread ? 'UNREAD' : 'ALL');
+                  setShowLeads(true);
+                  document.getElementById('inquiries')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="relative flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/5 transition-colors hover:bg-charcoal/10"
               >
                 <Bell size={18} />
-                <span aria-hidden="true" className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-cream bg-crimson" />
+                {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full px-1.5 text-xs bg-crimson text-white">{unread}</span>}
               </button>
               <button
                 onClick={logout}
@@ -314,7 +383,7 @@ export default function DashboardPage() {
               )}
             </div>
 
-            <div>
+            <div id="inquiries" className="scroll-mt-24">
               <button
                 onClick={() => setShowLeads(!showLeads)}
                 className="flex items-center justify-between w-full mb-4"
@@ -323,7 +392,18 @@ export default function DashboardPage() {
                 <span className="text-sm text-crimson">{showLeads ? 'Hide' : `View (${leads.length})`}</span>
               </button>
 
-              {showLeads && leads.length === 0 && (
+              {inboxError && <p role="alert">{inboxError}</p>}
+              {showLeads && (
+                <select aria-label="Filter inquiries" value={stage} onChange={e => setStage(e.target.value)}
+                  className="rounded-lg p-2 border mb-3 text-sm w-full">
+                  <option value="ALL">All inquiries</option>
+                  <option value="UNREAD">Unread</option>
+                  <option value="NEW">New</option>
+                  <option value="CONTACTED">Contacted</option>
+                  <option value="CLOSED">Closed</option>
+                </select>
+              )}
+              {showLeads && !inboxError && leads.length === 0 && (
                 <div className="bg-white rounded-xl p-8 border border-border-subtle text-center">
                   <MessageSquare size={40} className="mx-auto text-charcoal/20 mb-3" />
                   <p className="text-charcoal font-medium mb-1">No leads yet</p>
@@ -333,7 +413,8 @@ export default function DashboardPage() {
 
               {showLeads && leads.length > 0 && (
                 <div className="space-y-3">
-                  {leads.map((lead) => (
+                  {!visible.length && <p>No matching inquiries.</p>}
+                  {visible.map((lead) => (
                     <div key={lead.id} className="bg-white rounded-xl p-4 border border-border-subtle">
                       <div className="flex items-start gap-3 mb-2">
                         {lead.property?.image && (
@@ -368,6 +449,20 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                           <Calendar size={12} />
                           {new Date(lead.createdAt).toLocaleDateString()}
+                          {!lead.readAt && <span className="text-crimson">Unread</span>}
+                        </div>
+                        <div className="flex flex-wrap gap-3 pt-2">
+                          <select aria-label={`Status for ${lead.buyer.name}`} disabled={updating}
+                            value={lead.status} className="rounded border p-1"
+                            onChange={e => updateLead(lead.id, { status: e.target.value as Stage })}>
+                            <option value="NEW">New</option>
+                            <option value="CONTACTED">Contacted</option>
+                            <option value="CLOSED">Closed</option>
+                          </select>
+                          <button className="text-crimson" disabled={updating}
+                            onClick={() => updateLead(lead.id, { read: !lead.readAt })}>
+                            {lead.readAt ? 'Mark unread' : 'Mark read'}
+                          </button>
                         </div>
                       </div>
                     </div>

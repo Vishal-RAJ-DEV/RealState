@@ -1,3 +1,4 @@
+import { allow } from "./limits";
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
@@ -26,10 +27,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
+        if (!await allow("login", parsed.data.email, 10)) return null;
         const account = await findAccount(parsed.data.email);
         if (!account) return null;
         const user = await db.user.findUnique({
-          where: { id: account.id }, select: { ...publicProfile, password: true },
+          where: { id: account.id }, select: { ...publicProfile, password: true, sessionVersion: true },
         });
         if (!user?.password || !await bcrypt.compare(parsed.data.password, user.password)) return null;
         const { password, ...profile } = user;
@@ -51,14 +53,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Re-read server-owned fields on every session check, including client update().
       const id = user?.id ?? token.id;
       if (!id || typeof id !== "string") return null;
-      const profile = await db.user.findUnique({ where: { id }, select: publicProfile });
+      const profile = await db.user.findUnique({ where: { id }, select: { ...publicProfile, sessionVersion: true, emailVerified: true, password: true } });
       if (!profile) return null;
+      const version = user ? user.sessionVersion ?? profile.sessionVersion : token.sessionVersion ?? 0;
+      if (version !== profile.sessionVersion) return null;
       return {
-        ...token, id, sub: id, name: profile.name, email: profile.email,
+        ...token, sessionVersion: version, verified: !!profile.emailVerified, hasPassword: !!profile.password,
+        id, sub: id, name: profile.name, email: profile.email,
         phone: profile.phone ?? undefined, picture: profile.image,
       };
     },
     async session({ session, token }) {
+      session.user.verified = !!token.verified;
+      session.user.hasPassword = !!token.hasPassword;
       session.user.id = token.id;
       session.user.phone = token.phone;
       return session;
