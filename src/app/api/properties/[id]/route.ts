@@ -13,7 +13,7 @@ type PropertyRouteContext = {
 };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: PropertyRouteContext,
 ) {
   try {
@@ -29,11 +29,13 @@ export async function GET(
       );
     }
 
-    // Fire and forget view count increment
-    db.property.update({
-      where: { id: params.id },
-      data: { views: { increment: 1 } },
-    }).catch(console.error);
+    // The seller editor reads the same record without opening its public page.
+    if (new URL(request.url).searchParams.get("preview") !== "1") {
+      await db.property.updateMany({
+        where: { id: params.id },
+        data: { views: { increment: 1 } },
+      });
+    }
 
     return NextResponse.json(mapPropertyToFrontend(property));
   } catch (error: any) {

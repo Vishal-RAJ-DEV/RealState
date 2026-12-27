@@ -9,6 +9,7 @@
     "lint": "next lint",
     "test:database": "node --test tests/database.test.cjs",
     "test:properties": "node --test tests/properties.test.cjs",
+    "test:search": "node --test tests/search.test.cjs",
     "db:seed": "ts-node --compiler-options \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed.ts",
     "postinstall": "prisma generate"
   },

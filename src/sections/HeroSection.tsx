@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, MapPin } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useApp } from '@/store/PropertyContext';
 
 const ArchitecturalHeroCanvas = dynamic(
   () => import('@/components/shared/ArchitecturalHeroCanvas'),
@@ -16,11 +15,11 @@ export default function HeroSection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'Buy' | 'Rent' | 'PG'>('Buy');
   const router = useRouter();
-  const { setFilter } = useApp();
 
   const handleSearch = () => {
-    setFilter({ searchQuery, listingType: activeTab });
-    router.push('/search');
+    const params = new URLSearchParams({ type: activeTab });
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+    router.push('/search?' + params);
   };
 
   return (

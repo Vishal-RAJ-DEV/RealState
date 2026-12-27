@@ -6,7 +6,7 @@ import PropertyCard from '@/components/property/PropertyCard';
 import { useApp } from '@/store/PropertyContext';
 
 export default function SavedPropertiesPage() {
-  const { getSavedProperties } = useApp();
+  const { getSavedProperties, savedLoading, savedError } = useApp();
   const saved = getSavedProperties();
 
   return (
@@ -27,7 +27,7 @@ export default function SavedPropertiesPage() {
           </div>
         </div>
 
-        {saved.length === 0 ? (
+        {savedLoading ? <p role="status">Loading saved properties…</p> : savedError && !saved.length ? <p>{savedError}</p> : saved.length === 0 ? (
           <div className="text-center py-20">
             <Heart size={48} className="mx-auto text-charcoal/20 mb-4" />
             <h3 className="font-serif text-xl text-charcoal mb-2">No saved properties</h3>

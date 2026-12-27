@@ -17,7 +17,7 @@ import PropertyCard from '@/components/property/PropertyCard';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { state, logout, getSavedProperties, deleteProperty, updateProperty } = useApp();
+  const { state, logout, savedLoading, savedError, getSavedProperties, deleteProperty, updateProperty } = useApp();
   const savedProperties = getSavedProperties();
   const [showMenu, setShowMenu] = useState<string | null>(null);
   const [myListings, setMyListings] = useState<Property[]>([]);
@@ -290,7 +290,7 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              {savedProperties.length === 0 ? (
+              {savedLoading ? <p role="status">Loading saved properties…</p> : savedError && !savedProperties.length ? <p>{savedError}</p> : savedProperties.length === 0 ? (
                 <div className="bg-white rounded-xl p-8 border border-border-subtle text-center">
                   <Heart size={40} className="mx-auto text-charcoal/20 mb-3" />
                   <p className="text-charcoal font-medium mb-1">No saved properties</p>

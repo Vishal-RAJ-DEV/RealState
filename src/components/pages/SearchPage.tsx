@@ -1,225 +1,133 @@
 'use client';
 
-import { Suspense, useState, useEffect, useMemo } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { SlidersHorizontal, X, ChevronDown, Search, Grid3X3, LayoutList } from 'lucide-react';
+import { SlidersHorizontal, X, Search, Grid3X3, LayoutList } from 'lucide-react';
 import PropertyCard from '@/components/property/PropertyCard';
-import { useApp } from '@/store/PropertyContext';
+import { usePropertyResults } from '@/hooks/usePropertyResults';
+import { changeSearch, searchQuery } from '@/lib/search-url';
 import { cities } from '@/data/properties';
 
+const control = 'bg-white border border-border-subtle rounded-lg px-3 py-2 text-sm min-w-0 focus:ring-2 focus:ring-crimson/40';
+const action = control + ' hover:bg-charcoal/5 disabled:opacity-40';
+const options = {
+  furnished: { UNFURNISHED: 'Unfurnished', SEMI: 'Semi-furnished', FULLY: 'Fully furnished' },
+  plotType: { RESIDENTIAL: 'Residential', COMMERCIAL: 'Commercial', AGRICULTURAL: 'Agricultural', INDUSTRIAL: 'Industrial' },
+  sharingType: { SINGLE: 'Single', DOUBLE: 'Double', TRIPLE: 'Triple', FOUR: 'Four', FIVE_PLUS: 'Five or more' },
+  genderPreference: { ANY: 'No preference', MALE: 'Male', FEMALE: 'Female' },
+};
+
 function SearchContent() {
-  const searchParams = useSearchParams();
-  const { state, setFilter, resetFilters, fetchProperties } = useApp();
+  const params = new URLSearchParams(useSearchParams().toString());
+  const get = (key: string) => params.get(key) || '';
+  const intent = get('type') || 'Buy';
+  const kind = intent === 'PG' ? 'PG_ROOM' : get('propertyType');
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState('relevant');
-  const [isSearching, setIsSearching] = useState(false);
+  const { data, error, retry } = usePropertyResults(searchQuery(params), 250);
+  const properties = data?.properties ?? [];
+  const pagination = data?.pagination;
 
-  useEffect(() => {
-    const type = searchParams?.get('type');
-    if (type === 'Buy') setFilter({ listingType: 'Buy' });
-    if (type === 'Rent') setFilter({ listingType: 'Rent' });
-    if (type === 'PG') setFilter({ listingType: 'PG' });
-  }, [searchParams, setFilter]);
-
-  useEffect(() => {
-    const timeout = setTimeout(async () => {
-      setIsSearching(true);
-      await fetchProperties(state.filters);
-      setIsSearching(false);
-    }, 300);
-    return () => clearTimeout(timeout);
-  }, [state.filters, fetchProperties]);
-
-  const sortedProperties = useMemo(() => {
-    const sorted = [...state.properties];
-    switch (sortBy) {
-      case 'price-low':
-        sorted.sort((a, b) => a.price - b.price);
-        break;
-      case 'price-high':
-        sorted.sort((a, b) => b.price - a.price);
-        break;
-      case 'newest':
-        sorted.sort((a, b) => new Date(b.postedDate).getTime() - new Date(a.postedDate).getTime());
-        break;
-      default:
-        break;
+  function change(field: string, value: string) {
+    const next = changeSearch(new URLSearchParams(window.location.search), field, value);
+    const url = next.size ? '/search?' + next : '/search';
+    if (field === 'page') {
+      window.history.pushState(null, '', url);
+      window.scrollTo(0, 0);
+    } else {
+      window.history.replaceState(null, '', url);
     }
-    return sorted;
-  }, [state.properties, sortBy]);
-
-  const activeFilterCount = [
-    state.filters.city,
-    state.filters.propertyType,
-    state.filters.beds > 0,
-    state.filters.searchQuery,
-  ].filter(Boolean).length;
-
+  }
+  function resetFilters() {
+    window.history.replaceState(null, '', '/search');
+    setShowFilters(false);
+  }
+  const bind = (field: string) => ({
+    value: get(field),
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => change(field, event.target.value),
+  });
+  const choose = (field: keyof typeof options, label: string) => (
+    <label className="grid gap-1">{label}
+      <select className={control} {...bind(field)}>
+        <option value="">All</option>
+        {Object.entries(options[field]).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>
+    </label>
+  );
+  const count = Array.from(params.keys()).filter(key => !['page', 'sort', 'type'].includes(key)).length;
   return (
-    <main className="min-h-screen bg-cream pt-20 lg:pt-24">
-      <div className="sticky top-16 lg:top-20 z-30 bg-cream/95 backdrop-blur-md border-b border-border-subtle">
-        <div className="w-full px-4 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-3 py-3 overflow-x-auto scrollbar-hide">
-            <div className="flex items-center gap-2 bg-white border border-border-subtle rounded-lg px-3 py-2 min-w-[200px]">
-              <Search size={16} className="text-charcoal/40 shrink-0" />
-              <input
-                type="text"
-                value={state.filters.searchQuery}
-                onChange={(e) => setFilter({ searchQuery: e.target.value })}
-                placeholder="Search..."
-                className="bg-transparent text-sm outline-none w-full"
-              />
-              {state.filters.searchQuery && (
-                <button onClick={() => setFilter({ searchQuery: '' })}>
-                  <X size={14} className="text-charcoal/40" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex bg-white border border-border-subtle rounded-lg overflow-hidden shrink-0">
-              {(['Buy', 'Rent', 'PG'] as const).map((type) => (
-                <button
-                  key={type}
-                  onClick={() => setFilter({ listingType: type })}
-                  className={`px-4 py-2 text-sm font-medium transition-colors ${
-                    state.filters.listingType === type
-                      ? 'bg-charcoal text-cream'
-                      : 'text-charcoal hover:bg-charcoal/5'
-                  }`}
-                >
-                  {type === 'PG' ? 'PG' : type}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative shrink-0">
-              <select
-                value={state.filters.city}
-                onChange={(e) => setFilter({ city: e.target.value })}
-                className="appearance-none bg-white border border-border-subtle rounded-lg px-4 py-2 pr-8 text-sm cursor-pointer"
-              >
-                <option value="">All Cities</option>
-                {cities.map((city) => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-charcoal/40" />
-            </div>
-
-            <div className="relative shrink-0">
-              <select
-                value={state.filters.propertyType}
-                onChange={(e) => setFilter({ propertyType: e.target.value })}
-                className="appearance-none bg-white border border-border-subtle rounded-lg px-4 py-2 pr-8 text-sm cursor-pointer"
-              >
-                <option value="">All Types</option>
-                <option value="PLOT">Plot</option>
-                <option value="FLAT">Flat</option>
-                <option value="PG_ROOM">PG Room</option>
-              </select>
-              <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-charcoal/40" />
-            </div>
-
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="flex items-center gap-2 bg-white border border-border-subtle rounded-lg px-4 py-2 text-sm font-medium shrink-0 hover:bg-charcoal/5 transition-colors"
-            >
-              <SlidersHorizontal size={16} />
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="bg-crimson text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            <div className="hidden sm:flex items-center bg-white border border-border-subtle rounded-lg overflow-hidden shrink-0 ml-auto">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`p-2 ${viewMode === 'grid' ? 'bg-charcoal text-cream' : 'text-charcoal/40'}`}
-              >
-                <Grid3X3 size={16} />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`p-2 ${viewMode === 'list' ? 'bg-charcoal text-cream' : 'text-charcoal/40'}`}
-              >
-                <LayoutList size={16} />
-              </button>
-            </div>
-
-            <div className="relative shrink-0">
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="appearance-none bg-white border border-border-subtle rounded-lg px-4 py-2 pr-8 text-sm cursor-pointer"
-              >
-                <option value="relevant">Most Relevant</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="newest">Newest</option>
-              </select>
-              <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-charcoal/40" />
-            </div>
+    <main className="min-h-screen bg-cream pt-20 lg:pt-24 pb-24">
+      <div className="lg:sticky lg:top-20 z-30 bg-cream/95 border-b border-border-subtle px-4 sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-center gap-2 py-3">
+          <div className={control + ' flex items-center gap-2 basis-full sm:basis-48 grow'}>
+            <Search size={16} />
+            <input aria-label="Search properties" placeholder="Search..." className="w-full outline-none" {...bind('search')} />
+            {get('search') && <button aria-label="Clear search" onClick={() => change('search', '')}><X size={16} /></button>}
           </div>
-
-          <AnimatePresence>
-            {activeFilterCount > 0 && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="flex items-center gap-2 pb-3 overflow-x-auto scrollbar-hide"
-              >
-                {state.filters.city && (
-                  <span className="inline-flex items-center gap-1 bg-charcoal/5 text-charcoal text-xs px-3 py-1.5 rounded-full">
-                    {state.filters.city}
-                    <button onClick={() => setFilter({ city: '' })}><X size={12} /></button>
-                  </span>
-                )}
-                {state.filters.propertyType && (
-                  <span className="inline-flex items-center gap-1 bg-charcoal/5 text-charcoal text-xs px-3 py-1.5 rounded-full">
-                    {state.filters.propertyType}
-                    <button onClick={() => setFilter({ propertyType: '' })}><X size={12} /></button>
-                  </span>
-                )}
-                {state.filters.beds > 0 && (
-                  <span className="inline-flex items-center gap-1 bg-charcoal/5 text-charcoal text-xs px-3 py-1.5 rounded-full">
-                    {state.filters.beds}+ Beds
-                    <button onClick={() => setFilter({ beds: 0 })}><X size={12} /></button>
-                  </span>
-                )}
-                {state.filters.searchQuery && (
-                  <span className="inline-flex items-center gap-1 bg-charcoal/5 text-charcoal text-xs px-3 py-1.5 rounded-full">
-                    &quot;{state.filters.searchQuery}&quot;
-                    <button onClick={() => setFilter({ searchQuery: '' })}><X size={12} /></button>
-                  </span>
-                )}
-                <button
-                  onClick={resetFilters}
-                  className="text-xs text-crimson hover:underline"
-                >
-                  Clear all
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="flex rounded-lg overflow-hidden border border-border-subtle">
+            {['Buy', 'Rent', 'PG'].map(type => (
+              <button key={type} onClick={() => change('type', type)} aria-pressed={intent === type}
+                className={'px-4 py-2 text-sm ' + (intent === type ? 'bg-charcoal text-cream' : 'bg-white')}>
+                {type}
+              </button>
+            ))}
+          </div>
+          <select aria-label="City" className={control} {...bind('city')}>
+            <option value="">All Cities</option>
+            {Array.from(new Set([...cities, get('city')])).filter(Boolean).map(city => <option key={city}>{city}</option>)}
+          </select>
+          <select aria-label="Property type" className={control} disabled={intent === 'PG'}
+            {...bind('propertyType')} value={kind}>
+            <option value="">All Types</option>
+            <option value="FLAT">Flat</option>
+            {intent === 'Buy' ? <option value="PLOT">Plot</option> : <option value="PG_ROOM">PG Room</option>}
+          </select>
+          <button className={action + ' flex items-center gap-2'} aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontal size={16} /> Filters {count > 0 && <span className="text-crimson">{count}</span>}
+          </button>
+          <div className="hidden sm:flex gap-1 ml-auto">
+            <button aria-label="Grid view" aria-pressed={viewMode === 'grid'} className={action} onClick={() => setViewMode('grid')}><Grid3X3 size={16} /></button>
+            <button aria-label="List view" aria-pressed={viewMode === 'list'} className={action} onClick={() => setViewMode('list')}><LayoutList size={16} /></button>
+          </div>
+          <select aria-label="Sort by" className={control} {...bind('sort')} value={get('sort') || 'newest'}>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+          </select>
+          {params.size > 0 && <button onClick={resetFilters} className="text-sm text-crimson">Clear all</button>}
         </div>
+        {showFilters && (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pb-4 text-sm">
+            <label className="grid gap-1">Locality<input className={control} {...bind('locality')} /></label>
+            <label className="grid gap-1">Min price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('minPrice')} /></label>
+            <label className="grid gap-1">Max price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('maxPrice')} /></label>
+            {(!kind || kind === 'FLAT') && <>
+              <label className="grid gap-1">Bedrooms (BHK)<input className={control} type="number" min="1" {...bind('bhk')} /></label>
+              {choose('furnished', 'Furnishing')}
+            </>}
+            {kind === 'PLOT' && choose('plotType', 'Plot type')}
+            {kind === 'PG_ROOM' && <>{choose('sharingType', 'Room sharing')}{choose('genderPreference', 'Gender preference')}</>}
+          </div>
+        )}
       </div>
-
       <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
         <div className="flex items-center justify-between mb-6">
           <h1 className="font-serif text-2xl sm:text-3xl text-charcoal">
-            {state.filters.listingType === 'Buy' ? 'Properties for Sale' : state.filters.listingType === 'Rent' ? 'Properties for Rent' : 'PG Rooms'}
+            {intent === 'Buy' ? 'Properties for Sale' : intent === 'Rent' ? 'Properties for Rent' : 'PG Rooms'}
           </h1>
-          <span className="text-sm text-muted-foreground">
-            {sortedProperties.length} {sortedProperties.length === 1 ? 'property' : 'properties'} found
+          <span role="status" className="text-sm text-muted-foreground">
+            {pagination ? pagination.total + (pagination.total === 1 ? ' property' : ' properties') + ' found' : error ? '' : 'Searching…'}
           </span>
         </div>
-
-        {isSearching ? (
+        {error ? (
+          <div role="alert" className="text-center py-16">
+            <p className="mb-4">{error}</p>
+            <button className={action} onClick={retry}>Retry</button>
+            <button className={action} onClick={resetFilters}>Reset Filters</button>
+          </div>
+        ) : !data ? (
           <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="bg-white rounded-xl overflow-hidden border border-border-subtle animate-pulse">
@@ -232,7 +140,7 @@ function SearchContent() {
               </div>
             ))}
           </div>
-        ) : sortedProperties.length === 0 ? (
+        ) : properties.length === 0 ? (
           <div className="text-center py-20">
             <Search size={48} className="mx-auto text-charcoal/20 mb-4" />
             <h3 className="font-serif text-xl text-charcoal mb-2">No properties found</h3>
@@ -250,10 +158,19 @@ function SearchContent() {
               ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
               : 'grid-cols-1 max-w-3xl'
           }`}>
-            {sortedProperties.map((property, i) => (
+            {properties.map((property, i) => (
               <PropertyCard key={property.id} property={property} index={i} />
             ))}
           </div>
+        )}
+        {pagination && (pagination.totalPages > 1 || pagination.page > 1) && (
+          <nav aria-label="Search pages" className="flex gap-4 items-center justify-center mt-8 text-sm">
+            <button className={action} disabled={pagination.page <= 1}
+              onClick={() => change('page', String(Math.min(pagination.page - 1, pagination.totalPages || 1)))}>Previous</button>
+            <span>Page {pagination.page} of {pagination.totalPages || 1}</span>
+            <button className={action} disabled={pagination.page >= pagination.totalPages}
+              onClick={() => change('page', String(pagination.page + 1))}>Next</button>
+          </nav>
         )}
       </div>
     </main>

@@ -90,7 +90,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const property = await fetchPropertyById(params.id);
+      const property = await fetchPropertyById(params.id, true);
       if (!property) {
         setNotFound(true);
         setLoading(false);

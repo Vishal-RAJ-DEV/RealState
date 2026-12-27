@@ -1,15 +1,27 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { propertyInclude } from "@/lib/property-writes";
+import { mapPropertyToFrontend } from "@/lib/property-mapper";
 import { db } from "@/lib/prisma";
 import { getCurrentDbUser } from "@/lib/current-user";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await getCurrentDbUser();
     if (!user) {
       return NextResponse.json({ savedIds: [] });
     }
 
+    if (new URL(request.url).searchParams.get("include") === "properties") {
+      const rows = await db.savedProperty.findMany({
+        where: { userId: user.id },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        select: { property: { include: propertyInclude } },
+      });
+      return NextResponse.json({
+        savedIds: rows.map(row => row.property.id),
+        properties: rows.map(row => mapPropertyToFrontend(row.property)),
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const saved = await db.savedProperty.findMany({
       where: { userId: user.id },
       select: { propertyId: true },

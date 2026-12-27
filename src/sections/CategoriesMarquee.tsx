@@ -4,16 +4,21 @@ import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { useApp } from '@/store/PropertyContext';
 
-const categories = ['VILLAS', 'APARTMENTS', 'LOFTS', 'PENTHOUSES', 'HOUSES', 'COMMERCIAL'];
+const destinations = {
+  'FLATS': 'type=Buy&propertyType=FLAT',
+  'PLOTS': 'type=Buy&propertyType=PLOT',
+  'RENTALS': 'type=Rent',
+  'PG ROOMS': 'type=PG',
+  'COMMERCIAL PLOTS': 'type=Buy&propertyType=PLOT&plotType=COMMERCIAL',
+};
+const categories = Object.keys(destinations) as (keyof typeof destinations)[];
 
 export default function CategoriesMarquee() {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseX = useMotionValue(0);
   const router = useRouter();
-  const { setFilter } = useApp();
 
   const imageX = useTransform(mouseX, [-500, 500], [-150, 150]);
 
@@ -22,19 +27,6 @@ export default function CategoriesMarquee() {
       const rect = containerRef.current.getBoundingClientRect();
       mouseX.set(e.clientX - rect.left - rect.width / 2);
     }
-  };
-
-  const handleCategoryClick = (category: string) => {
-    const typeMap: Record<string, string> = {
-      'VILLAS': 'Villa',
-      'APARTMENTS': 'Apartment',
-      'LOFTS': 'Loft',
-      'PENTHOUSES': 'Penthouse',
-      'HOUSES': 'House',
-      'COMMERCIAL': 'Commercial',
-    };
-    setFilter({ propertyType: typeMap[category] || '' });
-    router.push('/search');
   };
 
   return (
@@ -71,7 +63,7 @@ export default function CategoriesMarquee() {
               key={`${cat}-${i}`}
               onMouseEnter={() => setHoveredIndex(i % categories.length)}
               onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => handleCategoryClick(cat)}
+              onClick={() => router.push('/search?' + destinations[cat])}
               className={`font-serif text-6xl sm:text-8xl lg:text-9xl mx-6 sm:mx-10 transition-colors duration-300 cursor-pointer ${
                 hoveredIndex === i % categories.length ? 'text-crimson' : 'text-charcoal/10 hover:text-charcoal/30'
               }`}
@@ -89,7 +81,7 @@ export default function CategoriesMarquee() {
               key={`rev-${cat}-${i}`}
               onMouseEnter={() => setHoveredIndex((categories.length - 1 - (i % categories.length)) % categories.length)}
               onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => handleCategoryClick(cat)}
+              onClick={() => router.push('/search?' + destinations[cat])}
               className={`font-serif text-6xl sm:text-8xl lg:text-9xl mx-6 sm:mx-10 transition-colors duration-300 cursor-pointer ${
                 hoveredIndex === (categories.length - 1 - (i % categories.length)) % categories.length ? 'text-crimson' : 'text-charcoal/10 hover:text-charcoal/30'
               }`}
