@@ -1,6 +1,7 @@
+import { unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { parsePropertyPatch } from "@/lib/validations";
-import { auth } from "@/lib/auth";
+import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
 
@@ -30,7 +31,13 @@ export async function GET(
     }
 
     // The seller editor reads the same record without opening its public page.
-    if (new URL(request.url).searchParams.get("preview") !== "1") {
+    if (new URL(request.url).searchParams.get("preview") === "1") {
+      const user = await getCurrentDbUser();
+      if (!user) return unauthorized();
+      if (property.sellerId !== user.id) {
+        return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+      }
+    } else {
       await db.property.updateMany({
         where: { id: params.id },
         data: { views: { increment: 1 } },
@@ -38,12 +45,11 @@ export async function GET(
     }
 
     return NextResponse.json(mapPropertyToFrontend(property));
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching property:", error);
     return NextResponse.json(
       {
         error: "Failed to load property.",
-        details: error.message || "Unknown error",
       },
       { status: 500 },
     );
@@ -55,13 +61,8 @@ export async function PATCH(
   { params }: PropertyRouteContext,
 ) {
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
+    const user = await getCurrentDbUser();
+    if (!user) return unauthorized();
 
     const input: unknown = await request.json();
     return await db.$transaction(async (tx) => {
@@ -72,7 +73,7 @@ export async function PATCH(
         where, include: { flatDetails: true, pgDetails: true, plotDetails: true },
       });
       if (!stored) return NextResponse.json({ error: "Property not found" }, { status: 404 });
-      if (stored.sellerId !== session.user.id) {
+      if (stored.sellerId !== user.id) {
         return NextResponse.json({ error: "Not authorized" }, { status: 403 });
       }
 
@@ -99,13 +100,8 @@ export async function DELETE(
   { params }: PropertyRouteContext,
 ) {
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
+    const user = await getCurrentDbUser();
+    if (!user) return unauthorized();
 
     const property = await db.property.findUnique({
       where: { id: params.id },
@@ -118,7 +114,7 @@ export async function DELETE(
       );
     }
 
-    if (property.sellerId !== session.user.id) {
+    if (property.sellerId !== user.id) {
       return NextResponse.json(
         { error: "Not authorized" },
         { status: 403 }
@@ -126,16 +122,15 @@ export async function DELETE(
     }
 
     await db.property.delete({
-      where: { id: params.id },
+      where: { id: params.id, sellerId: user.id },
     });
 
     return NextResponse.json({ message: "Property deleted successfully" });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting property:", error);
     return NextResponse.json(
       {
         error: "Failed to delete property.",
-        details: error.message || "Unknown error",
       },
       { status: 500 },
     );

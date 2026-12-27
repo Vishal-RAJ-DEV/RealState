@@ -1,17 +1,8 @@
 import { listingStatuses } from "./listing-values";
 import { z } from "zod";
 
-export const registerSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  phone: z.string().optional(),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
-
-export const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(1, "Password is required"),
-});
+import { phoneSchema } from "./account";
+export { registerSchema, loginSchema } from "./account";
 
 const areaUnit = z.enum(["SQ_FT", "SQ_YARD", "SQ_METER", "ACRE", "HECTARE"]);
 const image = z.string().refine((value) => {
@@ -131,8 +122,7 @@ export type PGDetailsInput = z.infer<typeof checkedPG>;
 
 export const leadSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
-  phone: z.string().trim().regex(/^\+?[\d ()-]+$/, "Enter a valid phone number")
-    .refine(value => /^\d{10,15}$/.test(value.replace(/\D/g, "")), "Enter 10–15 digits"),
+  phone: phoneSchema,
   email: z.string().email("Invalid email"),
   message: z.string().optional(),
 });

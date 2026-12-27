@@ -1,20 +1,18 @@
+import { unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
 
-export async function GET(request: Request) {
+export const dynamic = "force-dynamic";
+
+export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
+    const user = await getCurrentDbUser();
+    if (!user) return unauthorized();
 
     const properties = await db.property.findMany({
-      where: { sellerId: session.user.id },
+      where: { sellerId: user.id },
       include: {
         seller: {
           select: {
@@ -48,12 +46,11 @@ export async function GET(request: Request) {
       properties: properties.map(mapPropertyToFrontend),
       stats,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching my listings:", error);
     return NextResponse.json(
       {
         error: "Failed to load your listings.",
-        details: error.message || "Unknown error",
       },
       { status: 500 },
     );

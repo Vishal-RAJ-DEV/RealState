@@ -1,39 +1,16 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
+// Fast guest redirect only. Pages and API handlers also verify the account in PostgreSQL.
 export default async function middleware(req: NextRequest) {
-  const { nextUrl } = req;
-
-  const isSecure = nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
-
   const token = await getToken({
     req,
     secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
-    secureCookie: isSecure,
+    secureCookie: req.nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https",
   });
-  const isLoggedIn = !!token;
-
-  const protectedRoutes = ["/dashboard", "/post", "/edit", "/saved"];
-  const authRoutes = ["/login", "/signup"];
-
-  const isProtectedRoute = protectedRoutes.some((route) =>
-    nextUrl.pathname.startsWith(route),
-  );
-  const isAuthRoute = authRoutes.some((route) =>
-    nextUrl.pathname.startsWith(route),
-  );
-
-  if (isProtectedRoute && !isLoggedIn) {
-    return NextResponse.redirect(new URL("/login", nextUrl));
-  }
-
-  if (isAuthRoute && isLoggedIn) {
-    return NextResponse.redirect(new URL("/dashboard", nextUrl));
-  }
-
-  return NextResponse.next();
+  return token?.id ? NextResponse.next() : NextResponse.redirect(new URL("/login", req.nextUrl));
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/dashboard/:path*", "/post/:path*", "/edit/:path*", "/saved/:path*"],
 };

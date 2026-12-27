@@ -1,3 +1,4 @@
+import { invalidBody } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { propertyInclude } from "@/lib/property-writes";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({ savedIds: saved.map(s => s.propertyId) });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching saved properties:", error);
     return NextResponse.json(
       { error: "Failed to load saved properties." },
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { propertyId } = await request.json();
+    const propertyId = (await request.json())?.propertyId;
     if (!propertyId || typeof propertyId !== "string") {
       return NextResponse.json(
         { error: "Property ID is required" },
@@ -82,7 +83,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ saved: true }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof SyntaxError) return invalidBody();
     console.error("Error toggling saved property:", error);
     return NextResponse.json(
       { error: "Failed to save property." },

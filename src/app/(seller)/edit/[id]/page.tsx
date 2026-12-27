@@ -1,5 +1,6 @@
 'use client';
 
+import { usePhotoUpload } from '@/hooks/usePhotoUpload';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -162,35 +163,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
     );
   };
 
-  const handleImageUpload = async () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.multiple = true;
-    input.onchange = async () => {
-      const files = Array.from(input.files || []);
-      const uploadPromises = files.map(async (file) => {
-        const body = new FormData();
-        body.append('file', file);
-        const res = await fetch('/api/upload', { method: 'POST', body });
-        if (res.ok) {
-          const data = await res.json();
-          return data.url;
-        }
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Upload failed');
-      });
-      try {
-        const urls = await Promise.all(uploadPromises);
-        const validUrls = urls.filter(Boolean) as string[];
-        setImages(prev => [...prev, ...validUrls].slice(0, 8));
-        setSubmitError('');
-      } catch (error: any) {
-        setSubmitError(error?.message || 'Image upload failed.');
-      }
-    };
-    input.click();
-  };
+  const { uploading, handleImageUpload } = usePhotoUpload(images.length, setImages, setSubmitError);
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
@@ -643,11 +616,11 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
             {images.length === 0 && <p role="alert">Add at least one photo to save changes.</p>}
             {images.length < 8 && (
               <button
-                onClick={handleImageUpload}
+                disabled={uploading || isSubmitting} onClick={handleImageUpload}
                 className="w-full py-8 border-2 border-dashed border-border-subtle rounded-xl flex flex-col items-center gap-2 hover:border-charcoal/30 transition-colors bg-white mb-3"
               >
                 <Upload size={24} className="text-charcoal/30" />
-                <span className="text-sm text-muted-foreground">{images.length}/8 photos</span>
+                <span className="text-sm text-muted-foreground">{uploading ? 'Uploading…' : `${images.length}/8 photos`}</span>
               </button>
             )}
             {images.length > 0 && (
@@ -685,7 +658,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
           </button>
           <button
             onClick={handleSubmit}
-            disabled={isSubmitting || !title || images.length === 0}
+            disabled={isSubmitting || uploading || !title || images.length === 0}
             className="flex-1 py-3.5 bg-crimson text-white rounded-xl font-medium hover:bg-crimson/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {isSubmitting ? (

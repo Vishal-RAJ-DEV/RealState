@@ -1,6 +1,7 @@
+import { unauthorized } from "@/lib/api-errors";
 import { propertySearch } from "@/lib/property-search";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { propertySchema } from "@/lib/validations";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
@@ -42,13 +43,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
+    const user = await getCurrentDbUser();
+    if (!user) return unauthorized();
 
     const listing = propertySchema.parse(await request.json());
     const { details, ...common } = listing;
@@ -60,7 +56,7 @@ export async function POST(request: Request) {
 
     // A nested write commits the listing and its matching detail row together.
     const property = await db.property.create({
-      data: { ...common, sellerId: session.user.id, ...subtype },
+      data: { ...common, sellerId: user.id, ...subtype },
       include: propertyInclude,
     });
     return NextResponse.json(mapPropertyToFrontend(property), { status: 201 });

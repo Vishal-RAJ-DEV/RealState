@@ -1,5 +1,8 @@
-import SavedPropertiesPage from "@/components/pages/SavedPropertiesPage"
+import { redirect } from "next/navigation";
+import SavedPropertiesPage from "@/components/pages/SavedPropertiesPage";
+import { getCurrentDbUser } from "@/lib/current-user";
 
-export default function Page() {
-  return <SavedPropertiesPage />
+export default async function Page() {
+  if (!await getCurrentDbUser()) redirect("/login");
+  return <SavedPropertiesPage />;
 }

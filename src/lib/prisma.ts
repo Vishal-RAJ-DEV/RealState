@@ -13,7 +13,7 @@ export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
-    log: ["query"], //for debbuging
+    log: process.env.NODE_ENV === "development" ? ["query"] : [],
   });
 
 globalForPrisma.prisma = db;
