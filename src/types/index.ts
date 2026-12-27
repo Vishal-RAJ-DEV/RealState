@@ -129,13 +129,3 @@ export interface User {
   avatar: string;
   memberSince: string;
 }
-
-export interface FilterState {
-  city: string;
-  listingType: 'Buy' | 'Rent' | 'PG';
-  propertyType: string;
-  minPrice: number;
-  maxPrice: number;
-  beds: number;
-  searchQuery: string;
-}

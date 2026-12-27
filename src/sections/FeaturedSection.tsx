@@ -4,11 +4,10 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import PropertyCard from '@/components/property/PropertyCard';
-import { useApp } from '@/store/PropertyContext';
+import { usePropertyResults } from '@/hooks/usePropertyResults';
 
 export default function FeaturedSection() {
-  const { state } = useApp();
-  const featured = state.properties.slice(0, 8);
+  const { data, error, retry } = usePropertyResults('listingFor=SALE&limit=8');
 
   return (
     <section className="w-full py-20 lg:py-32 bg-cream">
@@ -38,7 +37,10 @@ export default function FeaturedSection() {
         </motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {featured.map((property, i) => (
+          {error && <button onClick={retry}>Could not load properties. Try again</button>}
+          {!data && !error && <p role="status">Loading properties…</p>}
+          {data?.properties.length === 0 && <p>No properties for sale yet.</p>}
+          {data?.properties.map((property, i) => (
             <PropertyCard key={property.id} property={property} index={i} />
           ))}
         </div>
