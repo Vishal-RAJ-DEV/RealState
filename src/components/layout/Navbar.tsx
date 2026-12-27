@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Plus, Menu, X, Home, Heart, User } from 'lucide-react';
-import { signOut } from 'next-auth/react';
 import { useApp } from '@/store/PropertyContext';
 
 export default function Navbar() {
@@ -73,7 +72,7 @@ export default function Navbar() {
                     Dashboard
                   </Link>
                   <button
-                    onClick={() => { logout(); signOut({ callbackUrl: '/' }); }}
+                    onClick={logout}
                     className={`text-sm font-medium ${textColor} hover:opacity-70 transition-opacity`}
                   >
                     Logout
@@ -137,7 +136,6 @@ export default function Navbar() {
                   <button
                     onClick={() => {
                       logout();
-                      signOut({ callbackUrl: '/' });
                       setMobileMenuOpen(false);
                     }}
                     className="text-cream text-2xl font-serif hover:text-crimson transition-colors"

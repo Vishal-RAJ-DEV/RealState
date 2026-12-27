@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock, User, Phone } from 'lucide-react';
 import { signIn } from 'next-auth/react';
-import { useApp } from '@/store/PropertyContext';
+import { loginSchema, registerSchema } from '@/lib/account';
 
 interface AuthPageProps {
+  googleEnabled: boolean;
   defaultTab?: 'login' | 'signup';
 }
 
-export default function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
+export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPageProps) {
   const [isLogin, setIsLogin] = useState(defaultTab === 'login');
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
@@ -24,18 +25,14 @@ export default function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const router = useRouter();
-  const { setUser } = useApp();
-
   const validate = () => {
-    const newErrors: Record<string, string> = {};
-    if (!isLogin && !formData.name.trim()) newErrors.name = 'Name is required';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Invalid email';
-    if (!isLogin && !formData.phone.trim()) newErrors.phone = 'Phone is required';
-    if (!formData.password) newErrors.password = 'Password is required';
-    else if (formData.password.length < 6) newErrors.password = 'Min 6 characters';
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const result = (isLogin ? loginSchema : registerSchema).safeParse(formData);
+    const next: Record<string, string> = {};
+    if (!result.success) {
+      for (const issue of result.error.issues) next[String(issue.path[0])] ??= issue.message;
+    }
+    setErrors(next);
+    return result.success;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -69,42 +66,19 @@ export default function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
           return;
         }
 
-        const result = await signIn('credentials', {
-          email: formData.email,
-          password: formData.password,
-          redirect: false,
-        });
-
-        if (result?.error) {
-          setServerError('Account created but login failed. Please login manually.');
-          router.push('/login');
-          return;
-        }
-
-        setUser({
-          id: data.user.id,
-          name: data.user.name,
-          email: data.user.email,
-          phone: data.user.phone || formData.phone,
-          avatar: '',
-          memberSince: new Date().getFullYear().toString(),
-        });
-
-        router.push('/dashboard');
-      } else {
-        const result = await signIn('credentials', {
-          email: formData.email,
-          password: formData.password,
-          redirect: false,
-        });
-
-        if (result?.error) {
-          setServerError('Invalid email or password. Please try again.');
-          return;
-        }
-
-        router.push('/dashboard');
       }
+
+      const result = await signIn('credentials', {
+        email: formData.email.trim(),
+        password: formData.password,
+        redirect: false,
+      });
+      if (!result?.ok || result.error) {
+        setServerError(isLogin ? 'Invalid email or password. Please try again.' : 'Account created. Please log in.');
+        if (!isLogin) setIsLogin(true);
+        return;
+      }
+      router.replace('/dashboard');
     } catch (error) {
       setServerError('Network error. Please check your connection.');
     } finally {
@@ -259,6 +233,7 @@ export default function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
             </motion.form>
           </AnimatePresence>
 
+          {googleEnabled && <>
           <div className="flex items-center gap-3 my-6">
             <div className="flex-1 h-px bg-border-subtle" />
             <span className="text-xs text-muted-foreground">or continue with</span>
@@ -277,11 +252,12 @@ export default function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
             </svg>
             Continue with Google
           </button>
+          </>}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
             {isLogin ? "Don't have an account? " : 'Already have an account? '}
             <button
-              onClick={() => { setIsLogin(!isLogin); setErrors({}); }}
+              onClick={() => { setIsLogin(!isLogin); setErrors({}); setServerError(null); }}
               className="text-crimson hover:underline font-medium"
             >
               {isLogin ? 'Sign up' : 'Login'}

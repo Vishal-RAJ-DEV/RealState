@@ -1,6 +1,7 @@
+import { invalidBody } from "@/lib/api-errors";
 import { ZodError } from "zod";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { leadSchema } from "@/lib/validations";
 
@@ -15,10 +16,10 @@ export async function POST(
   { params }: LeadRouteContext,
 ) {
   try {
-    const session = await auth();
+    const user = await getCurrentDbUser();
     
     // Optional authentication - leads can be submitted without login
-    const buyerId = session?.user?.id ?? null;
+    const buyerId = user?.id ?? null;
 
     const json = await request.json();
     const validated = leadSchema.parse(json);
@@ -57,6 +58,7 @@ export async function POST(
       { status: 201 }
     );
   } catch (error: unknown) {
+    if (error instanceof SyntaxError) return invalidBody();
     if (error instanceof ZodError) {
       return NextResponse.json(
         { error: error.issues[0].message, details: error.issues },

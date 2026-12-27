@@ -1,5 +1,6 @@
 'use client';
 
+import ProfileEditor from './ProfileEditor';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -7,7 +8,6 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { formatAmount, listingStatuses, statusLabels } from '@/lib/listing-values';
 import type { Property } from '@/types';
-import { signOut } from 'next-auth/react';
 import {
   ArrowLeft, Bell, Plus, Building2, Eye, Phone, MoreVertical,
   Heart, Trash2, MessageSquare, Mail, Calendar,
@@ -106,7 +106,7 @@ export default function DashboardPage() {
                 <span aria-hidden="true" className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-cream bg-crimson" />
               </button>
               <button
-                onClick={() => { logout(); signOut({ callbackUrl: '/' }); }}
+                onClick={logout}
                 className="text-sm text-muted-foreground hover:text-crimson transition-colors"
               >
                 Logout
@@ -126,6 +126,7 @@ export default function DashboardPage() {
             {greeting()}, {state.currentUser?.name || 'Guest'}
           </h2>
           <p className="text-muted-foreground mt-1">Here&apos;s what&apos;s happening with your properties</p>
+          <ProfileEditor />
         </motion.div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">

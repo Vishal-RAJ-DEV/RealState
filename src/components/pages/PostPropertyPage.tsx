@@ -1,5 +1,6 @@
 'use client';
 
+import { usePhotoUpload } from '@/hooks/usePhotoUpload';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -102,38 +103,7 @@ export default function PostPropertyPage() {
     );
   };
 
-  const handleImageUpload = async () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.multiple = true;
-    input.onchange = async () => {
-      const files = Array.from(input.files || []);
-      const uploadPromises = files.map(async (file) => {
-        const body = new FormData();
-        body.append('file', file);
-        const res = await fetch('/api/upload', { method: 'POST', body });
-        if (res.ok) {
-          const data = await res.json();
-          return data.url;
-        }
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Upload failed');
-      });
-      try {
-        const urls = await Promise.all(uploadPromises);
-        const validUrls = urls.filter(Boolean) as string[];
-        if (validUrls.length < files.length) {
-          setSubmitError(`${files.length - validUrls.length} image(s) failed to upload.`);
-        }
-        setImages(prev => [...prev, ...validUrls].slice(0, 8));
-        setSubmitError('');
-      } catch (error: any) {
-        setSubmitError(error?.message || 'Image upload failed.');
-      }
-    };
-    input.click();
-  };
+  const { uploading, handleImageUpload } = usePhotoUpload(images.length, setImages, setSubmitError);
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
@@ -270,7 +240,7 @@ export default function PostPropertyPage() {
       : pgForm.sharingType.trim().length > 0 &&
         (toNumber(price) as number) > 0;
 
-  const canSubmit = images.length > 0;
+  const canSubmit = images.length > 0 && !uploading;
 
   const totalSteps = 3;
 
@@ -948,12 +918,12 @@ export default function PostPropertyPage() {
                   </p>
                   {images.length < 8 && (
                     <button
-                      onClick={handleImageUpload}
+                      disabled={uploading || isSubmitting} onClick={handleImageUpload}
                       className="w-full py-12 border-2 border-dashed border-border-subtle rounded-xl flex flex-col items-center gap-3 hover:border-charcoal/30 transition-colors bg-white"
                     >
                       <Upload size={32} className="text-charcoal/30" />
                       <span className="text-sm font-medium text-charcoal">Tap to upload photos</span>
-                      <span className="text-xs text-muted-foreground">{images.length}/8 photos</span>
+                      <span className="text-xs text-muted-foreground">{uploading ? 'Uploading…' : `${images.length}/8 photos`}</span>
                     </button>
                   )}
                   {images.length > 0 && (

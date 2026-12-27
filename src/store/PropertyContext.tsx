@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Property, User } from '@/types';
 
@@ -19,6 +19,7 @@ function useListings() {
   const userId = session?.user?.id;
   const [currentUser, setUser] = useState<User | null>(null);
   const [saved, setSaved] = useState<SavedData>();
+  const [logoutError, setLogoutError] = useState(false);
   const [savedError, setSavedError] = useState('');
   const [revision, setRevision] = useState(0);
   const pending = useRef(new Set<string>());
@@ -117,8 +118,17 @@ function useListings() {
   return {
     state: { currentUser, isAuthenticated: !!currentUser, savedProperties: own?.savedIds ?? [] },
     savedLoading: status === 'loading' || (!!userId && !own?.properties && !savedError),
-    savedError, refreshSaved, toggleSave, setUser,
-    logout: () => { setUser(null); setSaved(undefined); },
+    savedError, refreshSaved, toggleSave, logoutError,
+    logout: async () => {
+      setLogoutError(false);
+      try {
+        const result = await signOut({ redirect: false, redirectTo: '/' });
+        if (!result?.url) throw new Error();
+        window.location.replace('/');
+      } catch {
+        setLogoutError(true);
+      }
+    },
     getSavedProperties: () => own?.properties ?? [],
     fetchPropertyById, createProperty, updateProperty, deleteProperty,
   };
@@ -131,6 +141,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider value={value}>
       {children}
+      {value.logoutError && (
+        <p role="alert" className="fixed bottom-20 left-4 z-[60] bg-charcoal text-white p-3">
+          Sign out failed. <button className="underline" onClick={value.logout}>Try again</button>
+        </p>
+      )}
       {value.savedError && (
         <div role="alert" className="fixed bottom-20 left-4 z-[60] rounded-lg bg-charcoal text-white px-4 py-3">
           {value.savedError}

@@ -2,20 +2,21 @@ import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/prisma";
+import { db } from "./prisma";
+import { emailSchema, loginSchema } from "./account";
+import { findAccount, googleAccount, publicProfile } from "./account-store";
+
+export const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt" },
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
+  pages: { signIn: "/login", error: "/login" },
   providers: [
-    GoogleProvider({
+    ...(googleEnabled ? [GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    }),
+    })] : []),
     CredentialsProvider({
       name: "credentials",
       credentials: {
@@ -23,82 +24,43 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-
+        const parsed = loginSchema.safeParse(credentials);
+        if (!parsed.success) return null;
+        const account = await findAccount(parsed.data.email);
+        if (!account) return null;
         const user = await db.user.findUnique({
-          where: { email: credentials.email as string },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            password: true,
-            phone: true,
-            image: true,
-          },
+          where: { id: account.id }, select: { ...publicProfile, password: true },
         });
-
-        if (!user || !user.password) return null;
-
-        const passwordMatch = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        );
-        if (!passwordMatch) return null;
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone ?? undefined,
-          image: user.image ?? undefined,
-        };
+        if (!user?.password || !await bcrypt.compare(parsed.data.password, user.password)) return null;
+        const { password, ...profile } = user;
+        return { ...profile, phone: profile.phone ?? undefined };
       },
     }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
-      if (account?.provider === "google" && user.email) {
-        const existingUser = await db.user.findUnique({
-          where: { email: user.email },
-        });
-
-        if (!existingUser) {
-          const newUser = await db.user.create({
-            data: {
-              name: user.name ?? "",
-              email: user.email,
-              image: user.image ?? undefined,
-            },
-          });
-          user.id = newUser.id;
-        } else {
-          user.id = existingUser.id;
-        }
-      }
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== "google") return account?.provider === "credentials";
+      const email = emailSchema.toLowerCase().safeParse(user.email);
+      if (!email.success || profile?.email_verified !== true || !account.providerAccountId) return false;
+      const id = await googleAccount(account.providerAccountId, email.data, user.name, user.image);
+      if (!id) return false;
+      user.id = id;
       return true;
     },
-    async jwt({ token, user, trigger }) {
-      if (trigger === "signIn" && user?.email) {
-        const dbUser = await db.user.findUnique({
-          where: { email: user.email },
-          select: { id: true, phone: true },
-        });
-        if (dbUser) {
-          token.id = dbUser.id;
-          token.phone = dbUser.phone ?? undefined;
-        }
-      }
-      if (user && !token.id) {
-        token.id = user.id!;
-        token.phone = (user as any).phone ?? token.phone;
-      }
-      return token;
+    async jwt({ token, user }) {
+      // Re-read server-owned fields on every session check, including client update().
+      const id = user?.id ?? token.id;
+      if (!id || typeof id !== "string") return null;
+      const profile = await db.user.findUnique({ where: { id }, select: publicProfile });
+      if (!profile) return null;
+      return {
+        ...token, id, sub: id, name: profile.name, email: profile.email,
+        phone: profile.phone ?? undefined, picture: profile.image,
+      };
     },
     async session({ session, token }) {
-      if (session.user && token?.id) {
-        session.user.id = token.id as string;
-        session.user.phone = (token.phone as string | undefined) ?? session.user.phone;
-      }
+      session.user.id = token.id;
+      session.user.phone = token.phone;
       return session;
     },
   },

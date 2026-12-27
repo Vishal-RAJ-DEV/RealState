@@ -1,21 +1,19 @@
+import { unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 
-export async function GET(request: Request) {
+export const dynamic = "force-dynamic";
+
+export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
+    const user = await getCurrentDbUser();
+    if (!user) return unauthorized();
 
     const leads = await db.lead.findMany({
       where: {
         property: {
-          sellerId: session.user.id,
+          sellerId: user.id,
         },
       },
       include: {
@@ -53,12 +51,11 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json(transformedLeads);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching received leads:", error);
     return NextResponse.json(
       {
         error: "Failed to load received leads.",
-        details: error.message || "Unknown error",
       },
       { status: 500 },
     );
