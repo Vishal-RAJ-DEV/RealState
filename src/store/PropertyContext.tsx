@@ -100,8 +100,8 @@ interface AppContextValue {
   getUserListings: () => Property[];
   fetchProperties: (filters?: FilterState) => Promise<void>;
   fetchPropertyById: (id: string) => Promise<Property | null>;
-  createProperty: (propertyData: any) => Promise<Property>;
-  updateProperty: (id: string, data: any) => Promise<Property>;
+  createProperty: (propertyData: unknown) => Promise<Property>;
+  updateProperty: (id: string, data: unknown) => Promise<Property>;
   deleteProperty: (id: string) => Promise<boolean>;
 }
 
@@ -223,7 +223,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const createProperty = useCallback(async (propertyData: any) => {
+  const createProperty = useCallback(async (propertyData: unknown) => {
     try {
       const res = await fetch("/api/properties", {
         method: "POST",
@@ -247,14 +247,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const updateProperty = useCallback(async (id: string, data: any) => {
+  const updateProperty = useCallback(async (id: string, data: unknown) => {
     try {
       const res = await fetch(`/api/properties/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update property");
+      if (!res.ok) {
+        const response = await res.json().catch(() => null);
+        throw new Error(response?.error || "Failed to update property");
+      }
       const updated = await res.json();
       dispatch({ type: 'SET_PROPERTIES', payload:
         state.properties.map(p => p.id === id ? updated : p)

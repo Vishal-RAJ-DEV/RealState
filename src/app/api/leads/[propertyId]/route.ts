@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/prisma";
@@ -55,10 +56,10 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "ZodError") {
+  } catch (error: unknown) {
+    if (error instanceof ZodError) {
       return NextResponse.json(
-        { error: "Invalid input data", details: error.errors },
+        { error: error.issues[0].message, details: error.issues },
         { status: 400 }
       );
     }
@@ -66,7 +67,6 @@ export async function POST(
     return NextResponse.json(
       {
         error: "Failed to create lead.",
-        details: error.message || "Unknown error",
       },
       { status: 500 },
     );

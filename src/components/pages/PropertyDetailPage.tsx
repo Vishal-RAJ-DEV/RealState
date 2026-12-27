@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { areaLabel, formatAmount } from '@/lib/listing-values';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -18,19 +19,13 @@ interface PropertyDetailPageProps {
   params: { id: string };
 }
 
-function formatPrice(price: number) {
-  if (price >= 1000000) return `$${(price / 1000000).toFixed(2)}M`;
-  if (price >= 1000) return `$${(price / 1000).toFixed(0)}K`;
-  return `$${price}`;
-}
-
 function PlotDetailsSection({ details }: { details: PropertyDetailPlot }) {
   return (
     <div className="space-y-4">
       <h3 className="font-serif text-xl text-charcoal">Plot Details</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <SpecCard icon={Map} label="Plot Type" value={details.plotType} />
-        <SpecCard icon={Maximize} label="Area" value={`${details.area} ${details.areaUnit}`} />
+        <SpecCard icon={Maximize} label="Area" value={`${details.area} ${areaLabel(details.areaUnit)}`} />
         {details.facing && <SpecCard icon={MapPin} label="Facing" value={details.facing} />}
         {details.length && details.width && (
           <SpecCard icon={Ruler} label="Dimensions" value={`${details.length} x ${details.width} ft`} />
@@ -70,10 +65,10 @@ function FlatDetailsSection({ details }: { details: PropertyDetailFlat }) {
         <SpecCard icon={Bed} label="Bedrooms" value={`${details.bedrooms} BHK`} />
         <SpecCard icon={Bath} label="Bathrooms" value={`${details.bathrooms}`} />
         {details.carpetArea && (
-          <SpecCard icon={Maximize} label="Carpet Area" value={`${details.carpetArea} sqft`} />
+          <SpecCard icon={Maximize} label="Carpet Area" value={`${details.carpetArea} ${areaLabel(details.areaUnit)}`} />
         )}
         {details.builtUpArea && (
-          <SpecCard icon={Maximize} label="Built-up Area" value={`${details.builtUpArea} sqft`} />
+          <SpecCard icon={Maximize} label="Built-up Area" value={`${details.builtUpArea} ${areaLabel(details.areaUnit)}`} />
         )}
         {details.floor != null && (
           <SpecCard icon={Map} label="Floor" value={`Floor ${details.floor}${details.totalFloors ? ` of ${details.totalFloors}` : ''}`} />
@@ -106,7 +101,7 @@ function PGDetailsSection({ details }: { details: PropertyDetailPG }) {
       <h3 className="font-serif text-xl text-charcoal">PG Room Details</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {details.roomSize && (
-          <SpecCard icon={Maximize} label="Room Size" value={`${details.roomSize} ${details.areaUnit || 'sqft'}`} />
+          <SpecCard icon={Maximize} label="Room Size" value={`${details.roomSize} ${areaLabel(details.areaUnit)}`} />
         )}
         <SpecCard icon={Users} label="Sharing" value={sharingLabel[details.sharingType] || details.sharingType} />
         {details.totalBeds && (
@@ -116,12 +111,12 @@ function PGDetailsSection({ details }: { details: PropertyDetailPG }) {
           <SpecCard icon={Bed} label="Available Beds" value={`${details.availableBeds}`} />
         )}
         <SpecCard icon={Users} label="Gender" value={details.genderPreference === 'ANY' ? 'Unisex' : details.genderPreference} />
-        <SpecCard icon={Wallet} label="Monthly Rent" value={`$${details.monthlyRent.toLocaleString()}`} />
+        <SpecCard icon={Wallet} label="Monthly Rent" value={formatAmount(details.monthlyRent)} />
         {details.securityDeposit != null && (
-          <SpecCard icon={Wallet} label="Security Deposit" value={`$${details.securityDeposit.toLocaleString()}`} />
+          <SpecCard icon={Wallet} label="Security Deposit" value={formatAmount(details.securityDeposit)} />
         )}
         {details.maintenanceCharge != null && (
-          <SpecCard icon={Wallet} label="Maintenance" value={`$${details.maintenanceCharge.toLocaleString()}/mo`} />
+          <SpecCard icon={Wallet} label="Maintenance" value={`${formatAmount(details.maintenanceCharge)}/mo`} />
         )}
       </div>
       <div className="grid grid-cols-4 gap-3">
@@ -235,7 +230,7 @@ export default function PropertyDetailPage({ params }: PropertyDetailPageProps) 
 
   const details = property.details as PropertyDetailPlot | PropertyDetailFlat | PropertyDetailPG | null;
   const displayedAmenities = showAllAmenities ? property.amenities : property.amenities.slice(0, 6);
-  const priceLabel = property.type === 'PG_ROOM' ? '/month' : '';
+  const priceLabel = property.listingType === 'Rent' ? '/month' : '';
 
   return (
     <main className="min-h-screen bg-cream">
@@ -275,7 +270,7 @@ export default function PropertyDetailPage({ params }: PropertyDetailPageProps) 
           className="relative w-full h-full"
         >
           <Image
-            src={property.images[currentImage] || '/images/placeholder.jpg'}
+            src={property.images[currentImage] || '/images/placeholder.svg'}
             alt={property.title}
             fill
             className="object-cover"
@@ -336,11 +331,11 @@ export default function PropertyDetailPage({ params }: PropertyDetailPageProps) 
             >
               <div className="flex items-baseline justify-between mb-2">
                 <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-charcoal">
-                  {formatPrice(property.price)}{priceLabel}
+                  {formatAmount(property.price)}{priceLabel}
                 </h1>
                 {property.sqft > 0 && property.type !== 'PG_ROOM' && (
                   <span className="text-sm text-muted-foreground">
-                    ${Math.round(property.price / property.sqft).toLocaleString()}/sqft
+                    {formatAmount(property.pricePerSqft)}/sqft
                   </span>
                 )}
               </div>
@@ -349,7 +344,7 @@ export default function PropertyDetailPage({ params }: PropertyDetailPageProps) 
               </h2>
               <div className="flex items-center gap-2 text-muted-foreground mb-6">
                 <MapPin size={16} />
-                <span>{property.address}</span>
+                <span>{property.address || property.location}</span>
               </div>
             </motion.div>
 
@@ -449,7 +444,7 @@ export default function PropertyDetailPage({ params }: PropertyDetailPageProps) 
               >
                 <div className="mb-6">
                   <p className="text-sm text-muted-foreground mb-1">Price</p>
-                  <p className="font-serif text-3xl text-charcoal">{formatPrice(property.price)}{priceLabel}</p>
+                  <p className="font-serif text-3xl text-charcoal">{formatAmount(property.price)}{priceLabel}</p>
                 </div>
 
                 <div className="space-y-3 mb-6">

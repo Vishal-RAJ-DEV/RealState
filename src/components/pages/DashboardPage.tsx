@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { formatAmount, listingStatuses, statusLabels } from '@/lib/listing-values';
+import type { Property } from '@/types';
 import { signOut } from 'next-auth/react';
 import {
   ArrowLeft, Bell, Plus, Building2, Eye, Phone, MoreVertical,
@@ -15,20 +17,13 @@ import PropertyCard from '@/components/property/PropertyCard';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { state, logout, getSavedProperties, deleteProperty } = useApp();
+  const { state, logout, getSavedProperties, deleteProperty, updateProperty } = useApp();
   const savedProperties = getSavedProperties();
   const [showMenu, setShowMenu] = useState<string | null>(null);
-  const [myListings, setMyListings] = useState<any[]>([]);
+  const [myListings, setMyListings] = useState<Property[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [showLeads, setShowLeads] = useState(false);
-  const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    sold: 0,
-    rented: 0,
-    totalLeads: 0,
-    totalViews: 0,
-  });
+  const [mutationError, setMutationError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,7 +33,6 @@ export default function DashboardPage() {
         if (res.ok) {
           const data = await res.json();
           setMyListings(data.properties);
-          setStats(data.stats);
         }
         const leadsRes = await fetch('/api/leads/received');
         if (leadsRes.ok) {
@@ -56,17 +50,19 @@ export default function DashboardPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this property? This action cannot be undone.')) return;
     try {
+      setMutationError('');
       await deleteProperty(id);
+      setLeads(prev => prev.filter(lead => lead.property.id !== id));
       setMyListings(prev => prev.filter(p => p.id !== id));
     } catch (error) {
-      console.error('Error deleting property:', error);
+      setMutationError('Could not delete the listing. Try again.');
     }
   };
 
   const displayStats = [
-    { label: 'My Listings', value: stats.total, icon: Building2, color: 'bg-crimson/10 text-crimson' },
-    { label: 'Total Views', value: stats.totalViews, icon: Eye, color: 'bg-blue-50 text-blue-600' },
-    { label: 'Inquiries', value: stats.totalLeads, icon: Phone, color: 'bg-green-50 text-green-600' },
+    { label: 'My Listings', value: myListings.length, icon: Building2, color: 'bg-crimson/10 text-crimson' },
+    { label: 'Total Views', value: myListings.reduce((sum, p) => sum + p.views, 0), icon: Eye, color: 'bg-blue-50 text-blue-600' },
+    { label: 'Inquiries', value: myListings.reduce((sum, p) => sum + p.leads, 0), icon: Phone, color: 'bg-green-50 text-green-600' },
     { label: 'Saved', value: savedProperties.length, icon: Heart, color: 'bg-amber-50 text-amber-600' },
   ];
 
@@ -75,12 +71,6 @@ export default function DashboardPage() {
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
-  };
-
-  const formatPrice = (price: number) => {
-    if (price >= 1000000) return `$${(price / 1000000).toFixed(1)}M`;
-    if (price >= 1000) return `$${(price / 1000).toFixed(0)}K`;
-    return `$${price}`;
   };
 
   return (
@@ -169,6 +159,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
+            {mutationError && <p role="alert" className="text-crimson">{mutationError}</p>}
             {loading ? (
               <div className="bg-white rounded-xl p-8 border border-border-subtle text-center">
                 <div className="w-8 h-8 border-2 border-charcoal/20 border-t-charcoal rounded-full animate-spin mx-auto mb-3" />
@@ -197,7 +188,7 @@ export default function DashboardPage() {
                   >
                     <Link href={`/property/${property.id}`} className="block shrink-0">
                       <Image
-                        src={property.images[0]}
+                        src={property.images[0] || '/images/placeholder.svg'}
                         alt={property.title}
                         width={56}
                         height={56}
@@ -211,8 +202,7 @@ export default function DashboardPage() {
                         </h4>
                       </Link>
                       <p className="text-xs text-muted-foreground">
-                        {formatPrice(property.price)} &middot; {property.location}
-                        {property.type === 'PG_ROOM' && ' /mo'}
+                        {formatAmount(property.price)}{property.listingType === 'Rent' && '/mo'} &middot; {property.location}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {property.type === 'PG_ROOM' ? 'PG Room' : property.type === 'PLOT' ? 'Plot' : 'Flat'}
@@ -220,13 +210,13 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${
-                      property.status === 'Active'
+                      property.status === 'ACTIVE'
                         ? 'bg-green-50 text-green-600'
-                        : property.status === 'Sold'
+                        : property.status === 'SOLD'
                           ? 'bg-charcoal/10 text-charcoal'
                           : 'bg-amber-50 text-amber-600'
                     }`}>
-                      {property.status}
+                      {statusLabels[property.status]}
                     </span>
                     <div className="relative shrink-0">
                       <button
@@ -244,7 +234,7 @@ export default function DashboardPage() {
                             <Eye size={14} />
                             View / Edit
                           </Link>
-                          {(['Active', 'Sold', 'Rented'] as const).map((s) => (
+                          {listingStatuses(property.listingType === 'Sale' ? 'SALE' : 'RENT').map((s) => (
                             s !== property.status && (
                               <button
                                 key={s}
@@ -252,28 +242,16 @@ export default function DashboardPage() {
                                   e.stopPropagation();
                                   setShowMenu(null);
                                   try {
-                                    await fetch(`/api/properties/${property.id}`, {
-                                      method: 'PATCH',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({ status: s.toUpperCase() }),
-                                    });
-                                    setMyListings(prev => prev.map(p =>
-                                      p.id === property.id ? { ...p, status: s } : p
-                                    ));
-                                    setStats(prev => {
-                                      const newStats = { ...prev };
-                                      if (s === 'Active') { newStats.active++; if (property.status === 'Sold') newStats.sold--; else newStats.total--; }
-                                      if (s === 'Sold') { newStats.sold++; newStats.active--; }
-                                      if (s === 'Rented') { newStats.active--; newStats.rented++; }
-                                      return newStats;
-                                    });
-                                  } catch (err) {
-                                    console.error('Failed to update status', err);
+                                    setMutationError('');
+                                    const updated = await updateProperty(property.id, { status: s });
+                                    setMyListings(prev => prev.map(p => p.id === property.id ? updated : p));
+                                  } catch {
+                                    setMutationError('Could not update the status. Try again.');
                                   }
                                 }}
                                 className="w-full text-left px-3 py-2 text-sm text-charcoal hover:bg-charcoal/5 flex items-center gap-2"
                               >
-                                Mark as {s}
+                                Mark as {statusLabels[s]}
                               </button>
                             )
                           ))}
@@ -368,7 +346,7 @@ export default function DashboardPage() {
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-charcoal text-sm truncate">{lead.property?.title}</p>
-                          <p className="text-xs text-muted-foreground">{lead.property?.city} &middot; {formatPrice(lead.property?.price || 0)}</p>
+                          <p className="text-xs text-muted-foreground">{lead.property?.city} &middot; {formatAmount(lead.property?.price || 0)}</p>
                         </div>
                       </div>
                       <div className="space-y-1 text-sm text-charcoal/80">
