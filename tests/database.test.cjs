@@ -249,3 +249,100 @@ test("one-time account links, password changes and shared rate limits", async t 
   await db.authLimit.updateMany({ data: { expires: new Date(0) } });
   assert.equal(await allow("reset", user.email, 3), true);
 });
+
+test("Google password setup binds a single-use link to a verified account", async t => {
+  const instance = await database(t, "password_setup");
+  instance.deploy();
+  const env = { ...process.env };
+  const originalFetch = global.fetch;
+  process.env.DATABASE_URL = base + "password_setup";
+  process.env.NEXTAUTH_URL = "http://localhost:3000";
+  process.env.RESEND_API_KEY = "test-only";
+  process.env.EMAIL_FROM = "app@example.test";
+  const messages = [];
+  let deliveryStatus = 200;
+  global.fetch = async (url, init) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    messages.push(JSON.parse(init.body));
+    return new Response("{}", { status: deliveryStatus });
+  };
+  require("ts-node").register({
+    transpileOnly: true, compilerOptions: { module: "CommonJS", moduleResolution: "Node" },
+  });
+  // Each database fixture needs its own Prisma client, including when run alone.
+  for (const name of ["prisma", "account-store", "account-actions"]) {
+    delete require.cache[require.resolve("../src/lib/" + name)];
+  }
+  delete global.prisma;
+  const { db } = require("../src/lib/prisma");
+  t.after(async () => {
+    global.fetch = originalFetch;
+    for (const key of ["DATABASE_URL", "NEXTAUTH_URL", "RESEND_API_KEY", "EMAIL_FROM"]) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
+    await db.$disconnect();
+    delete global.prisma;
+  });
+  const { requestSetup, finishSetup, redeem, sendLink } = require("../src/lib/account-actions");
+  const { googleAccount } = require("../src/lib/account-store");
+  const email = "linked@example.test";
+  const id = await googleAccount("fixture-subject", email, "Original Name");
+  const user = { id, email };
+  const other = await db.user.create({ data: { name: "Other", email: "other@example.test", emailVerified: new Date() } });
+  const where = { id };
+  const next = "test fixture password";
+  const latest = () => messages.at(-1).text.match(/#([a-f0-9]{64})/)[1];
+  async function request() {
+    assert.equal(await requestSetup(user), "sent");
+    const mail = messages.at(-1);
+    assert.deepEqual(mail.to, [email]);
+    assert.ok(mail.text.includes("/account/setup#"));
+    assert.ok(mail.text.includes("15 minutes"));
+    return latest();
+  }
+  await t.test("unlinked or unverified addresses cannot request setup", async () => {
+    assert.equal(await requestSetup(other), "ineligible");
+    await db.user.update({ where, data: { emailVerified: null } });
+    assert.equal(await requestSetup(user), "ineligible");
+    assert.equal(messages.length, 0);
+    await db.user.update({ where, data: { emailVerified: new Date() } });
+  });
+  await t.test("rejected email leaves no usable token", async () => {
+    deliveryStatus = 403;
+    assert.equal(await requestSetup(user), "unavailable");
+    assert.equal(await db.verificationToken.count(), 0);
+    deliveryStatus = 200;
+  });
+  await t.test("links cannot cross accounts or purposes", async () => {
+    const secret = await request();
+    assert.equal(await finishSetup(other, secret, next), false);
+    assert.equal(await finishSetup({ ...user, email: other.email }, secret, next), false);
+    assert.equal(await redeem(secret), false);
+    assert.equal(await redeem(secret, next), false);
+    await sendLink(user, "verify");
+    assert.equal(await finishSetup(user, latest(), next), false);
+    await db.verificationToken.updateMany({ data: { expires: new Date(0) } });
+    assert.equal(await finishSetup(user, secret, next), false);
+  });
+  await t.test("eligibility is checked again when a link is redeemed", async () => {
+    const secret = await request();
+    await db.user.update({ where, data: { emailVerified: null } });
+    assert.equal(await finishSetup(user, secret, next), false);
+    await db.user.update({ where, data: { emailVerified: new Date() } });
+  });
+  await t.test("only one password is saved and Google retains the original identity", async () => {
+    const links = [await request(), await request()];
+    const outcomes = await Promise.all(links.map(secret => finishSetup(user, secret, next)));
+    assert.equal(outcomes.filter(Boolean).length, 1);
+    assert.equal(await finishSetup(user, links[0], "another password"), false);
+    assert.equal(await requestSetup(user), "ineligible");
+    assert.equal(await googleAccount("fixture-subject", email), id);
+    const current = await db.user.findUniqueOrThrow({ where });
+    assert.ok(await require("bcryptjs").compare(next, current.password));
+    assert.equal(current.sessionVersion, 1);
+    assert.equal(current.name, "Original Name");
+    assert.equal(await db.user.count(), 2);
+    assert.equal(await db.verificationToken.count({ where: { identifier: { startsWith: "setup:" } } }), 0);
+  });
+});

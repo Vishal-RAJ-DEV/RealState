@@ -18,7 +18,10 @@ export async function sendEmail(to: string, subject: string, text: string) {
       signal: AbortSignal.timeout(6000),
     });
     if (response.ok) return true;
-  } catch { /* Do not log links or mail payloads. */ }
-  console.error("Transactional email delivery failed");
+    // Keep recipient addresses, provider payloads, credentials and links out of logs.
+    console.error("Email provider rejected request", response.status);
+  } catch {
+    console.error("Email provider could not be reached");
+  }
   return false;
 }

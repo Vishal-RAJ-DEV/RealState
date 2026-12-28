@@ -49,7 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       user.id = id;
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       // Re-read server-owned fields on every session check, including client update().
       const id = user?.id ?? token.id;
       if (!id || typeof id !== "string") return null;
@@ -58,12 +58,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const version = user ? user.sessionVersion ?? profile.sessionVersion : token.sessionVersion ?? 0;
       if (version !== profile.sessionVersion) return null;
       return {
-        ...token, sessionVersion: version, verified: !!profile.emailVerified, hasPassword: !!profile.password,
+        ...token,
+        googleSession: account ? account.provider === "google" : token.googleSession === true,
+        sessionVersion: version, verified: !!profile.emailVerified, hasPassword: !!profile.password,
         id, sub: id, name: profile.name, email: profile.email,
         phone: profile.phone ?? undefined, picture: profile.image,
       };
     },
     async session({ session, token }) {
+      session.user.googleSession = token.googleSession === true;
       session.user.verified = !!token.verified;
       session.user.hasPassword = !!token.hasPassword;
       session.user.id = token.id;

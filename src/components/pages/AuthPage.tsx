@@ -75,7 +75,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
         redirect: false,
       });
       if (!result?.ok || result.error) {
-        setServerError(isLogin ? 'Check your email and password. After repeated attempts, wait 15 minutes.' : 'Account created. Please log in.');
+        setServerError(isLogin ? 'Check your email and password. If you joined with Google, use Google sign-in. After repeated attempts, wait 15 minutes.' : 'Account created. Please log in.');
         if (!isLogin) setIsLogin(true);
         return;
       }
@@ -107,7 +107,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
         >
           <div className="flex bg-charcoal/5 rounded-lg p-1 mb-8">
             <button
-              onClick={() => { setIsLogin(true); setErrors({}); }}
+              onClick={() => { setIsLogin(true); setShowPassword(false); setErrors({}); setServerError(null); }}
               className={`flex-1 py-2.5 text-sm font-medium rounded-md transition-all ${
                 isLogin ? 'bg-charcoal text-cream' : 'text-charcoal hover:text-charcoal/70'
               }`}
@@ -115,7 +115,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
               Login
             </button>
             <button
-              onClick={() => { setIsLogin(false); setErrors({}); }}
+              onClick={() => { setIsLogin(false); setShowPassword(false); setErrors({}); setServerError(null); }}
               className={`flex-1 py-2.5 text-sm font-medium rounded-md transition-all ${
                 !isLogin ? 'bg-charcoal text-cream' : 'text-charcoal hover:text-charcoal/70'
               }`}
@@ -155,7 +155,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
                 <div className="relative">
                   <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-charcoal/30" />
                   <input
-                    type="email"
+                    type="email" autoComplete="email" aria-label="Email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="you@example.com"
@@ -187,6 +187,8 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
                 <div className="relative">
                   <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-charcoal/30" />
                   <input
+                    aria-label="Password"
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -195,6 +197,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-charcoal/30 hover:text-charcoal/60"
                   >
@@ -258,7 +261,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
           <p className="text-center text-sm text-muted-foreground mt-6">
             {isLogin ? "Don't have an account? " : 'Already have an account? '}
             <button
-              onClick={() => { setIsLogin(!isLogin); setErrors({}); setServerError(null); }}
+              onClick={() => { setIsLogin(!isLogin); setShowPassword(false); setErrors({}); setServerError(null); }}
               className="text-crimson hover:underline font-medium"
             >
               {isLogin ? 'Sign up' : 'Login'}
