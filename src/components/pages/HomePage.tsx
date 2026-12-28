@@ -1,5 +1,3 @@
-'use client';
-
 import HeroSection from '@/sections/HeroSection';
 import FeaturedSection from '@/sections/FeaturedSection';
 import CategoriesMarquee from '@/sections/CategoriesMarquee';

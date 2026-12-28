@@ -43,3 +43,33 @@ for (const slug of slugs) {
     }
   });
 }
+
+const { listingJson, listingUrl, siteOrigin } = require("../src/lib/seo");
+const example = {
+  id: "sample/id", status: "ACTIVE", title: "</script><p>Flat",
+  description: "Near the park", price: 14500, listingType: "Rent",
+  images: ["/images/prop_1.jpg", "https://res.cloudinary.com/cloud/photo.jpg"],
+  owner: { phone: "private" }, postedDate: "2026-12-01",
+};
+
+test("listing schema encodes identifiers and escapes embedded markup", () => {
+  const raw = listingJson(example);
+  assert.ok(!raw.includes("<"));
+  assert.ok(!raw.includes("private"));
+  const listing = JSON.parse(raw);
+  assert.equal(listing.name, example.title);
+  assert.equal(listing.url, siteOrigin + "/property/sample%2Fid");
+  assert.equal(listing.offers.url, listingUrl(example.id));
+  assert.deepEqual(listing.image, [siteOrigin + example.images[0], example.images[1]]);
+});
+
+test("only active listings advertise offers and monthly units only apply to rent", () => {
+  for (const status of ["SOLD", "RENTED"]) assert.equal(listingJson({ ...example, status }), null);
+  const rent = JSON.parse(listingJson(example)).offers.priceSpecification;
+  assert.equal(rent.priceCurrency, "INR");
+  assert.equal(rent.price, example.price);
+  assert.equal(rent.unitText, "month");
+  const sale = JSON.parse(listingJson({ ...example, listingType: "Sale" })).offers;
+  assert.equal(sale.priceSpecification.unitText, undefined);
+  assert.ok(sale.businessFunction.endsWith("#Sell"));
+});

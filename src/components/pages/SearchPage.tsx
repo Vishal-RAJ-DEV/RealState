@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { SlidersHorizontal, X, Search, Grid3X3, LayoutList } from 'lucide-react';
+import LoadingCards from '@/components/property/LoadingCards';
 import PropertyCard from '@/components/property/PropertyCard';
 import { usePropertyResults } from '@/hooks/usePropertyResults';
 import { changeSearch, searchQuery } from '@/lib/search-url';
@@ -127,18 +128,7 @@ function SearchContent({ cities }: { cities: string[] }) {
             <button className={action} onClick={resetFilters}>Reset Filters</button>
           </div>
         ) : !data ? (
-          <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-xl overflow-hidden border border-border-subtle animate-pulse">
-                <div className="h-48 bg-charcoal/5" />
-                <div className="p-4 space-y-3">
-                  <div className="h-4 bg-charcoal/5 rounded w-3/4" />
-                  <div className="h-3 bg-charcoal/5 rounded w-1/2" />
-                  <div className="h-3 bg-charcoal/5 rounded w-1/4" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <LoadingCards />
         ) : properties.length === 0 ? (
           <div className="text-center py-20">
             <Search size={48} className="mx-auto text-charcoal/20 mb-4" />

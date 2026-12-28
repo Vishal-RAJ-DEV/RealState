@@ -5,7 +5,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { areaLabel, formatAmount } from '@/lib/listing-values';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
 import {
   ArrowLeft, Heart, MapPin, Phone, MessageSquare,
   ChevronLeft, ChevronRight, X, Send, Loader2,
@@ -245,12 +244,9 @@ export default function PropertyDetailPage({ property }: { property: Property })
           if (delta) setCurrentImage(i => (i + delta + property.images.length) % property.images.length);
         }}
         className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] mt-16 overflow-hidden bg-charcoal">
-        <motion.div
+        <div
           key={currentImage}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-          className="relative w-full h-full"
+          className={currentImage ? "relative w-full h-full scene-change" : "relative w-full h-full"}
         >
           <Image
             src={property.images[currentImage] || '/images/placeholder.svg'}
@@ -258,9 +254,10 @@ export default function PropertyDetailPage({ property }: { property: Property })
             sizes="100vw"
             fill
             className="object-cover"
-            priority
+            preload={currentImage === 0}
+            fetchPriority="high"
           />
-        </motion.div>
+        </div>
 
         <div className="absolute top-4 left-4 flex gap-2">
           {!active && <span className="px-3 py-1.5 text-xs font-semibold rounded bg-charcoal text-white">{property.status}</span>}
@@ -312,11 +309,7 @@ export default function PropertyDetailPage({ property }: { property: Property })
       <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
           <div className="flex-1 min-w-0 lg:max-w-[60%]">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
+            <div>
               <div className="flex items-baseline flex-wrap justify-between gap-2 mb-2">
                 <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-charcoal">
                   {formatAmount(property.price)}{priceLabel}
@@ -334,14 +327,9 @@ export default function PropertyDetailPage({ property }: { property: Property })
                 <MapPin size={16} />
                 <span>{property.address || property.location}</span>
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="mb-8"
-            >
+            <div className="mb-8">
               {property.type === 'PLOT' && details && 'plotType' in details && (
                 <PlotDetailsSection details={details as PropertyDetailPlot} />
               )}
@@ -351,25 +339,15 @@ export default function PropertyDetailPage({ property }: { property: Property })
               {property.type === 'PG_ROOM' && details && 'sharingType' in details && (
                 <PGDetailsSection details={details as PropertyDetailPG} />
               )}
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="mb-8"
-            >
+            <div className="mb-8">
               <h3 className="font-serif text-xl text-charcoal mb-3">Description</h3>
               <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{property.description}</p>
-            </motion.div>
+            </div>
 
             {property.amenities.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.3 }}
-                className="mb-8"
-              >
+              <div className="mb-8">
                 <h3 className="font-serif text-xl text-charcoal mb-3">Amenities</h3>
                 <div className="flex flex-wrap gap-2">
                   {displayedAmenities.map((amenity) => (
@@ -389,15 +367,10 @@ export default function PropertyDetailPage({ property }: { property: Property })
                     {showAllAmenities ? 'Show less' : `Show all ${property.amenities.length} amenities`}
                   </button>
                 )}
-              </motion.div>
+              </div>
             )}
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-              className="bg-white rounded-2xl p-6 border border-border-subtle"
-            >
+            <div className="bg-white rounded-2xl p-6 border border-border-subtle">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-full bg-charcoal/10 flex items-center justify-center text-lg font-semibold text-charcoal overflow-hidden">
                   {property.owner.avatar ? (
@@ -419,17 +392,12 @@ export default function PropertyDetailPage({ property }: { property: Property })
                   <Phone size={20} />
                 </a>)}
               </div>
-            </motion.div>
+            </div>
           </div>
 
           <div className="lg:w-[380px] shrink-0">
             <div className="lg:sticky lg:top-24">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                className="bg-white rounded-2xl p-6 border border-border-subtle shadow-subtle"
-              >
+              <div className="bg-white rounded-2xl p-6 border border-border-subtle shadow-subtle">
                 <div className="mb-6">
                   <p className="text-sm text-muted-foreground mb-1">Price</p>
                   <p className="font-serif text-3xl text-charcoal">{formatAmount(property.price)}{priceLabel}</p>
@@ -468,7 +436,7 @@ export default function PropertyDetailPage({ property }: { property: Property })
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             </div>
           </div>
         </div>

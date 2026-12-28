@@ -3,6 +3,7 @@ See [Account recovery, email setup and inquiry tracking](docs/accounts-and-inqui
 See [Public pages, listing behavior and browser tests](docs/site-completion.md) for Phase 6.
 See [Dependency upgrades and verification](docs/dependency-security.md) for Phase 7A.
 See [Backend reliability and photo cleanup](docs/backend-reliability.md) for Phase 7B.
+See [Frontend performance and search visibility](docs/frontend-performance.md) for Phase 7C.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

@@ -2,7 +2,7 @@ name: Verify PropFinder
 on:
   pull_request:
   push:
-    branches: [main, "phase7b/**"]
+    branches: [main, "phase*/**"]
   workflow_dispatch:
 
 permissions:

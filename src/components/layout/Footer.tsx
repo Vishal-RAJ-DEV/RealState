@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 
 export default function Footer() {
@@ -13,14 +12,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-charcoal text-cream pb-40 lg:pb-0 relative overflow-hidden">
-      <motion.div
-        initial={{ rotateX: -30, opacity: 0 }}
-        whileInView={{ rotateX: 0, opacity: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 1.2, ease: 'easeOut' }}
-        className="py-16 lg:py-24"
-        style={{ perspective: 1000, transformStyle: 'preserve-3d' }}
-      >
+      <div className="py-16 lg:py-24">
         <div className="w-full px-4 sm:px-6 lg:px-10">
           <h2
             className="text-center font-sans font-black text-6xl sm:text-8xl lg:text-[10rem] leading-none tracking-tighter text-cream select-none"
@@ -66,13 +58,13 @@ export default function Footer() {
             PROP FINDER
           </h2>
         </div>
-      </motion.div>
+      </div>
 
       <div className="border-t border-cream/10">
         <div className="w-full px-4 sm:px-6 lg:px-10 py-12 lg:py-16">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-12">
             <div>
-              <h4 className="font-serif text-lg mb-4">Company</h4>
+              <h3 className="font-serif text-lg mb-4">Company</h3>
               <ul className="space-y-2">
                 <li><Link href="/about" className="text-sm text-cream/60 hover:text-cream transition-colors">About</Link></li>
                 <li><Link href="/careers" className="text-sm text-cream/60 hover:text-cream transition-colors">Careers</Link></li>
@@ -80,7 +72,7 @@ export default function Footer() {
               </ul>
             </div>
             <div>
-              <h4 className="font-serif text-lg mb-4">Properties</h4>
+              <h3 className="font-serif text-lg mb-4">Properties</h3>
               <ul className="space-y-2">
                 <li><Link href="/search?type=Buy" className="text-sm text-cream/60 hover:text-cream transition-colors">Buy</Link></li>
                 <li><Link href="/search?type=Rent" className="text-sm text-cream/60 hover:text-cream transition-colors">Rent</Link></li>
@@ -88,7 +80,7 @@ export default function Footer() {
               </ul>
             </div>
             <div>
-              <h4 className="font-serif text-lg mb-4">Resources</h4>
+              <h3 className="font-serif text-lg mb-4">Resources</h3>
               <ul className="space-y-2">
                 <li><Link href="/blog" className="text-sm text-cream/60 hover:text-cream transition-colors">Blog</Link></li>
                 <li><Link href="/guides" className="text-sm text-cream/60 hover:text-cream transition-colors">Guides</Link></li>
@@ -96,7 +88,7 @@ export default function Footer() {
               </ul>
             </div>
             <div>
-              <h4 className="font-serif text-lg mb-4">Legal</h4>
+              <h3 className="font-serif text-lg mb-4">Legal</h3>
               <ul className="space-y-2">
                 <li><Link href="/terms" className="text-sm text-cream/60 hover:text-cream transition-colors">Terms</Link></li>
                 <li><Link href="/privacy" className="text-sm text-cream/60 hover:text-cream transition-colors">Privacy</Link></li>
@@ -106,7 +98,7 @@ export default function Footer() {
           </div>
 
           <div className="mt-12 pt-8 border-t border-cream/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-cream/40">
+            <p className="text-sm text-cream/70">
               &copy; {new Date().getFullYear()} PropFinder. All rights reserved.
             </p>
             <a href="#top" className="text-sm text-cream/70 hover:text-cream">Back to top ↑</a>
