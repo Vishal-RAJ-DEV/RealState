@@ -17,40 +17,34 @@ function useListings() {
   const pathname = usePathname();
   const includeProperties = pathname === '/saved' || pathname === '/dashboard';
   const userId = session?.user?.id;
-  const [currentUser, setUser] = useState<User | null>(null);
+  const user = session?.user;
+  const currentUser: User | null = user ? {
+    id: user.id, name: user.name ?? '', email: user.email ?? '',
+    phone: user.phone ?? '', avatar: user.image ?? '',
+    memberSince: new Date().getFullYear().toString(),
+  } : null;
   const [saved, setSaved] = useState<SavedData>();
   const [logoutError, setLogoutError] = useState(false);
-  const [savedError, setSavedError] = useState('');
+  const [failure, setFailure] = useState<{ userId: string; message: string }>();
+  const savedError = failure && failure.userId === userId ? failure.message : '';
   const [revision, setRevision] = useState(0);
   const pending = useRef(new Set<string>());
   const refreshSaved = useCallback(() => setRevision(n => n + 1), []);
 
   useEffect(() => {
-    if (status === 'loading') return;
-    const user = session?.user;
-    setUser(user ? {
-      id: user.id, name: user.name ?? '', email: user.email ?? '',
-      phone: user.phone ?? '', avatar: user.image ?? '',
-      memberSince: new Date().getFullYear().toString(),
-    } : null);
-  }, [session, status]);
-
-  useEffect(() => {
-    setSavedError('');
-    if (!userId) {
-      setSaved(undefined);
-      return;
-    }
+    if (!userId) return;
     const controller = new AbortController();
     const suffix = includeProperties ? '?include=properties' : '';
     fetch('/api/saved-properties' + suffix, { signal: controller.signal, cache: 'no-store' })
       .then(async res => {
         if (!res.ok) throw new Error();
         const data = await res.json();
-        if (!controller.signal.aborted) setSaved({ userId, ...data });
+        if (controller.signal.aborted) return;
+        setFailure(undefined);
+        setSaved({ userId, ...data });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setSavedError('Could not load saved properties.');
+        if (!controller.signal.aborted) setFailure({ userId, message: 'Could not load saved properties.' });
       });
     return () => controller.abort();
   }, [userId, includeProperties, revision]);
@@ -70,7 +64,7 @@ function useListings() {
       if (!response.ok) throw new Error();
       refreshSaved();
     } catch {
-      setSavedError('Could not update saved properties. Please try again.');
+      setFailure({ userId, message: 'Could not update saved properties. Please try again.' });
     } finally {
       pending.current.delete(id);
     }

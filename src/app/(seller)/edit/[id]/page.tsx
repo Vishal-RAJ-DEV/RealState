@@ -1,7 +1,7 @@
 'use client';
 
 import { usePhotoUpload } from '@/hooks/usePhotoUpload';
-import { useState, useEffect, useRef } from 'react';
+import { use, useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -32,10 +32,11 @@ function getAmenityList(type: string) {
 }
 
 type EditPropertyPageProps = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 export default function EditPropertyPage({ params }: EditPropertyPageProps) {
+  const { id } = use(params);
   const router = useRouter();
   const { updateProperty, fetchPropertyById } = useApp();
   const [loading, setLoading] = useState(true);
@@ -91,7 +92,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const property = await fetchPropertyById(params.id, true);
+      const property = await fetchPropertyById(id, true);
       if (!property) {
         setNotFound(true);
         setLoading(false);
@@ -155,7 +156,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
       setLoading(false);
     };
     load();
-  }, [params.id, fetchPropertyById]);
+  }, [id, fetchPropertyById]);
 
   const toggleAmenity = (amenity: string) => {
     setSelectedAmenities(prev =>
@@ -219,7 +220,7 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
     try {
       if (!original.current) throw new Error('Reload this listing before editing.');
       const changes = buildPayload(original.current);
-      if (Object.keys(changes).length) await updateProperty(params.id, changes);
+      if (Object.keys(changes).length) await updateProperty(id, changes);
       router.push('/dashboard');
     } catch (error: any) {
       setSubmitError(error?.message || 'Failed to update property.');

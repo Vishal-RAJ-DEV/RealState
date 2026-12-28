@@ -10,6 +10,20 @@ from playwright.sync_api import sync_playwright, expect
 HOST = "http://127.0.0.1:3317"
 
 
+def check_response_policy(api):
+    for route in ["/", "/login", "/about", "/api/saved-properties"]:
+        response = api.get(HOST + route)
+        assert response.ok, route
+        headers = response.headers
+        assert "x-powered-by" not in headers
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+        policy = headers["content-security-policy"]
+        for directive in ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'"]:
+            assert directive in policy, (route, directive)
+    print("PASS browser response policy on public, account and API routes")
+
+
 def check_pages(page):
     for slug in "about careers press blog guides help terms privacy cookies".split():
         url = HOST + "/" + slug
@@ -103,6 +117,10 @@ def check_account(page, api, guest):
     properties = api.get(HOST + "/api/properties").json()["properties"]
     for item in properties:
         assert api.post(HOST + "/api/saved-properties", data={"propertyId": item["id"]}).ok
+    for endpoint in ["/api/properties/my-listings", "/api/leads/received", "/api/saved-properties"]:
+        response = api.get(HOST + endpoint)
+        assert response.ok and "no-store" in response.headers.get("cache-control", ""), endpoint
+    print("PASS private account responses prevent caching")
     page.goto(HOST + "/saved")
     choices = page.get_by_role("checkbox", name="Compare")
     expect(choices).to_have_count(4)
@@ -164,6 +182,7 @@ if __name__ == "__main__":
                                       permissions=["clipboard-read", "clipboard-write"])
         page = context.new_page()
         page.set_default_timeout(15000)
+        check_response_policy(context.request)
         check_pages(page)
         check_dashboard(page)
         response = context.request.post(HOST + "/api/properties", data=dict(

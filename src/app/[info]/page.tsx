@@ -3,21 +3,23 @@ import { notFound } from 'next/navigation';
 import { ArrowUpRight } from 'lucide-react';
 import { getPage, pages } from '@/lib/site-pages';
 
-type Props = { params: { info: string } };
+type Props = { params: Promise<{ info: string }> };
 
 export const dynamicParams = false;
 export function generateStaticParams() {
   return Object.keys(pages).map(info => ({ info }));
 }
 
-export function generateMetadata({ params }: Props) {
-  const page = getPage(params.info);
+export async function generateMetadata({ params }: Props) {
+  const { info } = await params;
+  const page = getPage(info);
   if (!page) notFound();
-  return { title: page.title, description: page.summary, alternates: { canonical: '/' + params.info } };
+  return { title: page.title, description: page.summary, alternates: { canonical: '/' + info } };
 }
 
-export default function InformationPage({ params }: Props) {
-  const page = getPage(params.info);
+export default async function InformationPage({ params }: Props) {
+  const { info } = await params;
+  const page = getPage(info);
   if (!page) notFound();
   return (
     <article className="mx-auto max-w-6xl px-5 sm:px-10 pt-32 lg:pt-44 pb-24">

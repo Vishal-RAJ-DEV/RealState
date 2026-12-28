@@ -1,6 +1,7 @@
 See [Database safety and local tests](docs/database-safety.md) before applying migrations or seeding demo data.
 See [Account recovery, email setup and inquiry tracking](docs/accounts-and-inquiries.md) for the Phase 5 rollout.
 See [Public pages, listing behavior and browser tests](docs/site-completion.md) for Phase 6.
+See [Dependency upgrades and verification](docs/dependency-security.md) for Phase 7A.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

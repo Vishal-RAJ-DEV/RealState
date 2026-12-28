@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { areaLabel, formatAmount } from '@/lib/listing-values';
@@ -509,7 +510,7 @@ export default function PropertyDetailPage({ property }: { property: Property })
           {contactSuccess ? (
             <div role="status" className="p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700 mb-4">
               {contactSuccess}
-              {state.isAuthenticated && <a className="block underline mt-2" href="/inquiries">View sent inquiries</a>}
+              {state.isAuthenticated && <Link className="block underline mt-2" href="/inquiries">View sent inquiries</Link>}
             </div>
           ) : (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void handleContactSubmit(); }}>

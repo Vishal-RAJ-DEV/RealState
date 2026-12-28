@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocationHash } from '@/hooks/use-location-hash';
 import AccountNav from '@/components/layout/AccountNav';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -34,7 +35,9 @@ export default function DashboardPage() {
   const [updating, setUpdating] = useState(false);
   const unread = leads.filter(lead => !lead.readAt).length;
   const visible = leads.filter(lead => stage === 'ALL' || (stage === 'UNREAD' ? !lead.readAt : lead.status === stage));
-  const [showLeads, setShowLeads] = useState(false);
+  const hash = useLocationHash();
+  const [inboxExpanded, setShowLeads] = useState<boolean>();
+  const showLeads = inboxExpanded ?? hash === '#inquiries';
   const [mutationError, setMutationError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -111,11 +114,8 @@ export default function DashboardPage() {
   }, [updating]);
 
   useEffect(() => {
-    if (window.location.hash === '#inquiries') {
-      setShowLeads(true);
-      document.getElementById('inquiries')?.scrollIntoView();
-    }
-  }, []);
+    if (hash === '#inquiries') document.getElementById('inquiries')?.scrollIntoView();
+  }, [hash]);
 
   async function updateLead(id: string, change: { status?: Stage; read?: boolean }) {
     setUpdating(true);

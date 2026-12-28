@@ -9,10 +9,14 @@ import { UserAvatarMenu } from './UserAvatarMenu';
 import { useApp } from '@/store/PropertyContext';
 
 export default function Navbar() {
+  const pathname = usePathname();
+  return <Navigation key={pathname} pathname={pathname} />;
+}
+
+function Navigation({ pathname }: { pathname: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { state, logout } = useApp();
-  const pathname = usePathname();
   const isHome = pathname === '/';
 
   useEffect(() => {
@@ -21,7 +25,6 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  useEffect(() => setMobileMenuOpen(false), [pathname]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;

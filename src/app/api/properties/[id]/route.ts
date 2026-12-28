@@ -8,18 +8,17 @@ import { mapPropertyToFrontend } from "@/lib/property-mapper";
 import { flatData, propertyInclude, writeError } from "@/lib/property-writes";
 
 type PropertyRouteContext = {
-  params: {
-    id: string;
-  };
+  params: Promise<{ id: string }>;
 };
 
 export async function GET(
   request: Request,
   { params }: PropertyRouteContext,
 ) {
+  const { id } = await params;
   try {
     const property = await db.property.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: propertyInclude,
     });
 
@@ -39,7 +38,7 @@ export async function GET(
       }
     } else {
       await db.property.updateMany({
-        where: { id: params.id },
+        where: { id },
         data: { views: { increment: 1 } },
       });
     }
@@ -60,6 +59,7 @@ export async function PATCH(
   request: Request,
   { params }: PropertyRouteContext,
 ) {
+  const { id } = await params;
   try {
     const user = await getCurrentDbUser();
     if (!user) return unauthorized();
@@ -67,8 +67,8 @@ export async function PATCH(
     const input: unknown = await request.json();
     return await db.$transaction(async (tx) => {
       // Serialize concurrent patches before reading fields used by cross-field rules.
-      await tx.$queryRaw`SELECT id FROM "Property" WHERE id = ${params.id} FOR UPDATE`;
-      const where = { id: params.id };
+      await tx.$queryRaw`SELECT id FROM "Property" WHERE id = ${id} FOR UPDATE`;
+      const where = { id };
       const stored = await tx.property.findUnique({
         where, include: { flatDetails: true, pgDetails: true, plotDetails: true },
       });
@@ -99,12 +99,13 @@ export async function DELETE(
   _request: Request,
   { params }: PropertyRouteContext,
 ) {
+  const { id } = await params;
   try {
     const user = await getCurrentDbUser();
     if (!user) return unauthorized();
 
     const property = await db.property.findUnique({
-      where: { id: params.id },
+      where: { id },
     });
 
     if (!property) {
@@ -122,7 +123,7 @@ export async function DELETE(
     }
 
     await db.property.delete({
-      where: { id: params.id, sellerId: user.id },
+      where: { id, sellerId: user.id },
     });
 
     return NextResponse.json({ message: "Property deleted successfully" });
