@@ -26,8 +26,8 @@ export default function HeroSection() {
 
   return (
     <section aria-label="Find a property" className="relative isolate overflow-hidden bg-charcoal text-white">
-      <Image key={photo} src={photos[photo][0]} alt="" fill sizes="100vw" priority={photo === 0}
-        className="hero-photo object-cover object-center -z-20" />
+      <Image key={photo} src={photos[photo][0]} alt="" fill sizes="100vw" preload={photo === 0} fetchPriority="high"
+        className={`hero-photo object-cover object-center -z-20 ${photo ? "scene-change" : ""}`} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-black/40 to-black/5" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/60 via-transparent to-black/65" />
       <div className="mx-auto max-w-[1440px] flex flex-col justify-center min-h-[max(620px,86svh)] px-5 sm:px-10 lg:px-16 pt-28 pb-32">

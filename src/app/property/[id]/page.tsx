@@ -1,3 +1,4 @@
+import { listingJson, listingUrl } from '@/lib/seo';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -20,15 +21,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const property = await listing((await params).id);
   const title = property.title + ' · ' + property.location;
   const description = property.description.replace(/\s+/g, ' ').slice(0, 160);
-  const url = '/property/' + encodeURIComponent(property.id);
+  const url = listingUrl(property.id);
   return {
     title, description, alternates: { canonical: url },
     robots: { index: property.status === 'ACTIVE' },
+    twitter: { card: 'summary_large_image', title, description, images: property.images.slice(0, 1) },
     openGraph: { title, description, url, images: property.images.slice(0, 1) },
   };
 }
 
 export default async function Page({ params }: Props) {
   const property = await listing((await params).id);
-  return <PropertyDetailPage key={property.id} property={property} />;
+  const json = listingJson(property);
+  return (
+    <>
+      {json && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />}
+      <PropertyDetailPage key={property.id} property={property} />
+    </>
+  );
 }

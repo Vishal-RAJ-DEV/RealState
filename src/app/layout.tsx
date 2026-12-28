@@ -1,3 +1,4 @@
+import { siteOrigin } from '@/lib/seo';
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
@@ -16,7 +17,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || process.env.AUTH_URL || "http://localhost:3000"),
+  metadataBase: new URL(siteOrigin),
   title: { default: "PropFinder - Find your perfect home", template: "%s | PropFinder" },
   description: "Curated listings for modern living",
 };
@@ -37,8 +38,11 @@ export default function RootLayout({
         <SessionProvider>
           <AppProvider>
             <div className="flex min-h-screen flex-col">
+              <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:p-3">
+                Skip to content
+              </a>
               <Navbar />
-              <main className="flex-1">{children}</main>
+              <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-20">{children}</main>
               <Footer />
             </div>
             <Toaster />

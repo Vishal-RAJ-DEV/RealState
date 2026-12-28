@@ -84,10 +84,11 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  main > article, details[open] > div, dialog[open], .filter-panel {
+  main > article, details[open] > div, dialog[open], .filter-panel, .menu-panel, .property-card {
     animation: reveal-content .24s ease-out;
   }
-  .hero-photo { animation: reveal-photo .65s ease-out; }
+  .property-card { animation-fill-mode: backwards; }
+  .scene-change { animation: reveal-photo .65s ease-out; }
   button:active:not(:disabled) { scale: .98; }
 }
 

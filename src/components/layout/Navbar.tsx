@@ -1,12 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Plus, Menu, X, Home, Heart, User } from 'lucide-react';
-import { UserAvatarMenu } from './UserAvatarMenu';
+import dynamic from 'next/dynamic';
 import { useApp } from '@/store/PropertyContext';
+
+const UserAvatarMenu = dynamic(() => import('./UserAvatarMenu').then(module => module.UserAvatarMenu), {
+  loading: () => <span aria-hidden className="block size-10 rounded-full bg-charcoal/10" />,
+});
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -14,6 +17,7 @@ export default function Navbar() {
 }
 
 function Navigation({ pathname }: { pathname: string }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { state, logout } = useApp();
@@ -29,7 +33,10 @@ function Navigation({ pathname }: { pathname: string }) {
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileMenuOpen(false);
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        trigger.current?.focus();
+      }
     };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
@@ -59,7 +66,7 @@ function Navigation({ pathname }: { pathname: string }) {
 
   return (
     <>
-      {!hasPageHeader && <nav
+      {!hasPageHeader && <nav aria-label="Primary"
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${navBg}`}
       >
         <div className="w-full px-4 sm:px-6 lg:px-10">
@@ -104,6 +111,7 @@ function Navigation({ pathname }: { pathname: string }) {
             </div>
 
             <button
+              ref={trigger}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -115,89 +123,84 @@ function Navigation({ pathname }: { pathname: string }) {
         </div>
       </nav>}
 
-      <AnimatePresence>
-        {!hasPageHeader && mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="fixed inset-0 z-40 bg-charcoal pt-20 pb-28 overflow-y-auto"
-          >
-            <div className="flex flex-col items-center gap-4 pt-6">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.label}
-                  href={link.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
-                >
-                  {link.label}
-                </Link>
-              ))}
-              <div className="w-16 h-px bg-cream/20 my-4" />
-              {state.isAuthenticated ? (
-                <>
-                  <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Profile</Link>
-                  <Link href="/saved" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Saved</Link>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
-                  >
-                    Dashboard
-                  </Link>
-                  <button
-                    onClick={() => {
-                      logout();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
-                  >
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
-                >
-                  Sign In
-                </Link>
-              )}
+      {!hasPageHeader && mobileMenuOpen && (
+        <div
+          aria-label="Mobile menu" role="navigation" className="menu-panel fixed inset-0 z-40 bg-charcoal pt-20 pb-28 overflow-y-auto"
+        >
+          <div className="flex flex-col items-center gap-4 pt-6">
+            {navLinks.map((link) => (
               <Link
-                href="/post"
+                key={link.label}
+                href={link.to}
                 onClick={() => setMobileMenuOpen(false)}
-                className="mt-4 bg-crimson text-white px-8 py-3 rounded font-medium"
+                className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
               >
-                Post Property
+                {link.label}
               </Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ))}
+            <div className="w-16 h-px bg-cream/20 my-4" />
+            {state.isAuthenticated ? (
+              <>
+                <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Profile</Link>
+                <Link href="/saved" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Saved</Link>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
+                >
+                  Dashboard
+                </Link>
+                <button
+                  onClick={() => {
+                    logout();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-cream text-2xl font-serif hover:text-crimson transition-colors"
+              >
+                Sign In
+              </Link>
+            )}
+            <Link
+              href="/post"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-4 bg-crimson text-white px-8 py-3 rounded font-medium"
+            >
+              Post Property
+            </Link>
+          </div>
+        </div>
+      )}
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-cream/95 backdrop-blur-md border-t border-border-subtle lg:hidden">
+      <div role="navigation" aria-label="Quick links" className="fixed bottom-0 left-0 right-0 z-50 bg-cream/95 backdrop-blur-md border-t border-border-subtle lg:hidden">
         <div className="flex items-center justify-around h-16">
-          <Link href="/" className={`flex flex-col items-center gap-0.5 ${pathname === '/' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href="/" className={`flex min-h-11 min-w-11 justify-center flex-col items-center gap-0.5 ${pathname === '/' ? 'text-crimson' : 'text-charcoal/80'}`}>
             <Home size={20} />
-            <span className="text-[10px] font-medium">Home</span>
+            <span className="text-xs font-medium">Home</span>
           </Link>
-          <Link href="/search" className={`flex flex-col items-center gap-0.5 ${pathname === '/search' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href="/search" className={`flex min-h-11 min-w-11 justify-center flex-col items-center gap-0.5 ${pathname === '/search' ? 'text-crimson' : 'text-charcoal/80'}`}>
             <Search size={20} />
-            <span className="text-[10px] font-medium">Search</span>
+            <span className="text-xs font-medium">Search</span>
           </Link>
-          <Link href="/post" className={`flex flex-col items-center gap-0.5 ${pathname === '/post' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href="/post" className={`flex min-h-11 min-w-11 justify-center flex-col items-center gap-0.5 ${pathname === '/post' ? 'text-crimson' : 'text-charcoal/80'}`}>
             <Plus size={20} />
-            <span className="text-[10px] font-medium">Post</span>
+            <span className="text-xs font-medium">Post</span>
           </Link>
-          <Link href="/saved" className={`flex flex-col items-center gap-0.5 ${pathname === '/saved' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href="/saved" className={`flex min-h-11 min-w-11 justify-center flex-col items-center gap-0.5 ${pathname === '/saved' ? 'text-crimson' : 'text-charcoal/80'}`}>
             <Heart size={20} />
-            <span className="text-[10px] font-medium">Saved</span>
+            <span className="text-xs font-medium">Saved</span>
           </Link>
-          <Link href={state.isAuthenticated ? '/profile' : '/login'} className={`flex flex-col items-center gap-0.5 ${pathname === '/profile' || pathname === '/login' || pathname === '/signup' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href={state.isAuthenticated ? '/profile' : '/login'} className={`flex min-h-11 min-w-11 justify-center flex-col items-center gap-0.5 ${pathname === '/profile' || pathname === '/login' || pathname === '/signup' ? 'text-crimson' : 'text-charcoal/80'}`}>
             <User size={20} />
-            <span className="text-[10px] font-medium">Profile</span>
+            <span className="text-xs font-medium">Profile</span>
           </Link>
         </div>
       </div>

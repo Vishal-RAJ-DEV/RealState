@@ -3,7 +3,9 @@
 Set AUDIT_DISPOSABLE=yes only for an isolated test database. Start Next at
 127.0.0.1:3317. Optionally set CHROME to a local Chromium executable.
 """
+import json
 import os
+from xml.etree import ElementTree
 from uuid import uuid4
 from playwright.sync_api import sync_playwright, expect
 
@@ -24,6 +26,43 @@ def check_response_policy(api):
     print("PASS browser response policy on public, account and API routes")
 
 
+def sitemap_urls(api):
+    response = api.get(HOST + "/sitemap.xml")
+    assert response.ok
+    root = ElementTree.fromstring(response.body())
+    return [loc.text for loc in root.findall("{*}url/{*}loc")]
+
+
+def check_home(page, api):
+    robots = api.get(HOST + "/robots.txt").text()
+    assert "Sitemap: " + HOST + "/sitemap.xml" in robots and "Disallow: /api/" in robots
+    urls = sitemap_urls(api)
+    assert len(urls) == len(set(urls))
+    assert HOST + "/" in urls and HOST + "/search" in urls
+    assert all(url.startswith(HOST + "/property/") or url.removeprefix(HOST + "/") in
+               ["", "search", "about", "careers", "press", "blog", "guides", "help", "terms", "privacy", "cookies"]
+               for url in urls)
+    print("PASS public sitemap and robots discovery")
+    page.route("**/api/properties?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    page.goto(HOST + "/")
+    expect(page.locator('link[rel="canonical"]')).to_have_js_property("href", HOST + "/")
+    page.keyboard.press("Tab")
+    expect(page.get_by_text("Skip to content")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    page.locator("#featured").get_by_role("button", name="Try again").click()
+    expect(page.locator("#featured .property-card").first).to_be_visible()
+    print("PASS skip link and featured listings retry")
+    page.goto(HOST + "/")
+    expect(page.locator("#featured .property-card").first).to_be_attached()
+    size = page.evaluate("""performance.getEntriesByType('resource')
+        .filter(r => r.initiatorType === 'script' && r.name.includes('/_next/static/'))
+        .reduce((total, r) => total + r.decodedBodySize, 0)""")
+    assert 0 < size < 700_000, size
+    expect(page.locator("img.hero-photo")).to_have_attribute("fetchpriority", "high")
+    print("PASS homepage decoded JavaScript budget", size)
+
+
 def check_pages(page):
     for slug in "about careers press blog guides help terms privacy cookies".split():
         url = HOST + "/" + slug
@@ -36,7 +75,7 @@ def check_pages(page):
         print("PASS", slug, "metadata, footer and mobile width")
     page.get_by_label("Open menu").click()
     page.keyboard.press("Escape")
-    expect(page.get_by_label("Open menu")).to_be_visible()
+    expect(page.get_by_label("Open menu")).to_be_focused()
     assert page.goto(HOST + "/unknown-page").status == 404
     print("PASS mobile menu and unknown page")
 
@@ -73,6 +112,10 @@ def check_listing(page, api, listing):
     assert api.get(path + "?preview=1").json()["views"] == 1
     print("PASS only mounted pages count views during rendering")
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", url)
+    schema = json.loads(page.locator('script[type="application/ld+json"]').text_content())
+    assert schema["url"] == url and schema["offers"]["priceSpecification"]["price"] == 100000
+    assert url in sitemap_urls(api)
+    print("PASS active offer metadata and sitemap inclusion")
     page.get_by_label("Share property").click()
     expect(page.get_by_text("Link copied")).to_be_visible()
     assert page.evaluate("navigator.clipboard.readText()") == url
@@ -91,6 +134,9 @@ def check_listing(page, api, listing):
     assert api.patch(path, data={"status": "SOLD"}).ok
     page.goto(url)
     expect(page.get_by_role("button", name="Message")).to_have_count(0)
+    expect(page.locator('script[type="application/ld+json"]')).to_have_count(0)
+    assert url not in sitemap_urls(api)
+    print("PASS sold listing leaves sitemap and offer markup")
     lead = dict(name="Test", phone="9876543210", email="test@example.org")
     assert api.post(HOST + "/api/leads/" + key, data=lead).status == 409
     print("PASS sold listing contact restrictions")
@@ -217,6 +263,7 @@ if __name__ == "__main__":
         page = context.new_page()
         page.set_default_timeout(15000)
         check_response_policy(context.request)
+        check_home(page, context.request)
         check_pages(page)
         check_dashboard(page)
         response = context.request.post(HOST + "/api/properties", data=dict(

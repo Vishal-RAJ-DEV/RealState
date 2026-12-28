@@ -3,6 +3,7 @@ import { db } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
+  alternates: { canonical: '/search' },
   title: 'Search properties',
   description: 'Explore homes, plots and PG rooms by location, price and amenities.',
 };

@@ -3,7 +3,6 @@
 import { statusLabels, formatAmount } from '@/lib/listing-values';
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
 import { Heart, MapPin, Bed, Bath, Maximize, Users } from 'lucide-react';
 import type { Property } from '@/types';
 import { useApp } from '@/store/PropertyContext';
@@ -21,12 +20,9 @@ export default function PropertyCard({ property, index = 0, compact = false }: P
   const priceSuffix = property.listingType === 'Rent' ? '/mo' : '';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-50px' }}
-      transition={{ duration: 0.3, delay: (index % 4) * 0.04 }}
-      className="group relative min-w-0"
+    <div
+      className="property-card group relative min-w-0"
+      style={{ animationDelay: ((index % 4) * 35) + 'ms' }}
     >
       <Link href={`/property/${property.id}`} className="block">
         <div className={`bg-white rounded-2xl overflow-hidden border border-charcoal/10 hover:shadow-card transition-shadow duration-300 ${compact ? 'sm:flex' : ''}`}>
@@ -36,7 +32,8 @@ export default function PropertyCard({ property, index = 0, compact = false }: P
                 alt={property.title}
                 fill
                 className="object-cover motion-safe:group-hover:scale-105 transition-transform duration-500"
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                sizes={compact ? '(min-width: 640px) 256px, 100vw'
+                  : '(min-width: 1440px) 336px, (min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw'}
               />
             <div className="absolute top-3 left-3 flex gap-2">
               <span
@@ -124,6 +121,6 @@ export default function PropertyCard({ property, index = 0, compact = false }: P
           className={isSaved ? 'fill-crimson text-crimson' : 'text-charcoal'}
         />
       </button>
-    </motion.div>
+    </div>
   );
 }
