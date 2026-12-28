@@ -516,7 +516,7 @@ export default function PropertyDetailPage({ property }: { property: Property })
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void handleContactSubmit(); }}>
               <input
                 type="text"
-                aria-label="Your Name" placeholder="Your Name"
+                maxLength={100} aria-label="Your Name" placeholder="Your Name"
                 value={contactForm.name}
                 onChange={(e) => setContactForm(prev => ({ ...prev, name: e.target.value }))}
                 className="w-full h-12 px-4 bg-white border border-border-subtle rounded-lg text-charcoal placeholder:text-charcoal/40 outline-none focus:border-charcoal transition-colors"
@@ -530,13 +530,13 @@ export default function PropertyDetailPage({ property }: { property: Property })
               />
               <input
                 type="email"
-                aria-label="Email" placeholder="Email"
+                maxLength={254} aria-label="Email" placeholder="Email"
                 value={contactForm.email}
                 onChange={(e) => setContactForm(prev => ({ ...prev, email: e.target.value }))}
                 className="w-full h-12 px-4 bg-white border border-border-subtle rounded-lg text-charcoal placeholder:text-charcoal/40 outline-none focus:border-charcoal transition-colors"
               />
               <textarea
-                aria-label="Message (optional)" placeholder="Message (optional)"
+                maxLength={2000} aria-label="Message (optional)" placeholder="Message (optional)"
                 value={contactForm.message}
                 onChange={(e) => setContactForm(prev => ({ ...prev, message: e.target.value }))}
                 rows={3}

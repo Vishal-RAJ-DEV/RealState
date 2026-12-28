@@ -1,9 +1,9 @@
+import { invalidBody, serverError, unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { emailSchema, passwordSchema } from "@/lib/account";
 import { changePassword, finishSetup, redeem, requestSetup, sendLink } from "@/lib/account-actions";
 import { findAccount } from "@/lib/account-store";
-import { invalidBody, unauthorized } from "@/lib/api-errors";
 import { getCurrentDbUser } from "@/lib/current-user";
 import { allow } from "@/lib/limits";
 import { mailOrigin } from "@/lib/mail";
@@ -86,6 +86,6 @@ export async function POST(request: Request) {
     return success("Password changed. Sign in again on all devices.");
   } catch (error) {
     if (error instanceof SyntaxError) return invalidBody();
-    return fail("Could not complete the request. Please try again.", 500);
+    return serverError("account.action", "Could not complete the request. Please try again.");
   }
 }

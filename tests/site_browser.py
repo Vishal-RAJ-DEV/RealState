@@ -173,6 +173,40 @@ def check_account(page, api, guest):
     print("PASS reduced motion, photography controls and rental search")
 
 
+def check_reliability(page, api, guest):
+    listing = api.get(HOST + "/api/properties/my-listings").json()["properties"][0]
+    key = listing["id"]
+    before = api.get(HOST + "/api/saved-properties").json()["savedIds"]
+    statuses = page.evaluate("""async id => Promise.all([0, 1].map(async () => {
+        const response = await fetch('/api/saved-properties', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({propertyId: id})
+        });
+        return response.status;
+    }))""", key)
+    assert sorted(statuses) == [200, 201], statuses
+    assert set(before) == set(api.get(HOST + "/api/saved-properties").json()["savedIds"])
+    print("PASS concurrent saves serialize without losing a toggle")
+
+    path = HOST + "/api/properties/" + key
+    assert guest.patch(path, data={"title": "Changed title"}).status == 401
+    assert guest.delete(path).status == 401
+    assert guest.post(HOST + "/api/upload", data={}).status == 401
+    assert api.patch(path, data={"images": ["https://res.cloudinary.com/test/image/upload/unknown.jpg"]}).status == 403
+    assert api.get(path + "?preview=1").json()["images"] == listing["images"]
+    print("PASS listing mutations require authentication and owned uploads")
+
+    url = HOST + "/api/leads/" + key
+    body = dict(name="Limit test", phone="9876543210", email="limit@example.test")
+    assert guest.post(url, data=dict(**body, message="x" * 2001)).status == 400
+    for _ in range(12):
+        assert guest.post(url, data=body).status == 201
+    limited = guest.post(url, data=body)
+    assert limited.status == 429 and limited.headers.get("retry-after") == "900"
+    assert guest.post(url, data={**body, "email": "second@example.test"}).status == 201
+    print("PASS guest inquiry limits and independent senders")
+
+
 if __name__ == "__main__":
     if os.getenv("AUDIT_DISPOSABLE") != "yes":
         raise SystemExit("Use a disposable demo database only.")
@@ -193,5 +227,6 @@ if __name__ == "__main__":
         check_listing(page, context.request, response.json())
         guest = playwright.request.new_context()
         check_account(page, context.request, guest)
+        check_reliability(page, context.request, guest)
         guest.dispose()
         browser.close()

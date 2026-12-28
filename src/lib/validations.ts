@@ -121,10 +121,10 @@ export type FlatDetailsInput = z.infer<typeof checkedFlat>;
 export type PGDetailsInput = z.infer<typeof checkedPG>;
 
 export const leadSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Name is required").max(100),
   phone: phoneSchema,
-  email: z.string().email("Invalid email"),
-  message: z.string().optional(),
+  email: z.string().trim().max(254).email("Invalid email"),
+  message: z.string().max(2000).optional(),
 });
 
 // Validate the requested keys first. Cross-field rules run against the merged

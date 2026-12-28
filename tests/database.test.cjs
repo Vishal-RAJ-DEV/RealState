@@ -346,3 +346,80 @@ test("Google password setup binds a single-use link to a verified account", asyn
     assert.equal(await db.verificationToken.count({ where: { identifier: { startsWith: "setup:" } } }), 0);
   });
 });
+
+test("managed photos survive listing edits and cleanup races", async t => {
+  const instance = await database(t, "photo_lifecycle");
+  instance.deploy();
+  require("ts-node").register({
+    transpileOnly: true, compilerOptions: { module: "CommonJS", moduleResolution: "Node" },
+  });
+  const { PrismaClient } = require("@prisma/client");
+  const { PrismaPg } = require("@prisma/adapter-pg");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: base + "photo_lifecycle" }) });
+  t.after(() => db.$disconnect());
+  const { registerPhoto, changePhotos, cleanPhotos, UnavailablePhoto } = require("../src/lib/photos");
+  const listing = await db.property.create({ data: {
+    seller: { create: { name: "Photo Owner", email: "photo-owner@example.test" } },
+    title: "Test listing", description: "Photo fixture", type: "FLAT", listingFor: "SALE",
+    city: "Noida", locality: "Park", price: 100000, images: ["/images/prop_1.jpg"],
+    flatDetails: { create: { bedrooms: 2, bathrooms: 1 } },
+  } });
+  const owner = listing.sellerId;
+  const cloud = "isolated-test";
+  const upload = name => Promise.resolve("https://res.cloudinary.com/isolated-test/image/upload/propfinder/properties/" + name + ".jpg");
+  const url = await registerPhoto(db, owner, cloud, upload);
+  const expire = () => db.photoUpload.updateMany({ data: { checkAt: new Date(0) } });
+  const attach = (user, photos) => db.$transaction(async tx => {
+    await changePhotos(tx, user, [], photos);
+    await tx.property.update({ where: { id: listing.id }, data: { images: photos } });
+  });
+  await t.test("fresh photos have a grace period and other sellers cannot attach them", async () => {
+    assert.equal((await cleanPhotos(db, cloud)).candidates, 0);
+    await assert.rejects(attach("other", [url]), UnavailablePhoto);
+    await assert.rejects(attach(owner, [url + "?copy"]), UnavailablePhoto);
+    assert.deepEqual((await db.property.findUnique({ where: { id: listing.id } })).images, listing.images);
+  });
+  await t.test("attached assets and untracked legacy images stay protected", async () => {
+    await attach(owner, [url, url]);
+    await expire();
+    assert.equal((await cleanPhotos(db, cloud)).candidates, 0);
+    await db.$transaction(async tx => {
+      await changePhotos(tx, owner, [url], listing.images);
+      await tx.property.update({ where: { id: listing.id }, data: { images: listing.images } });
+    });
+    assert.equal((await cleanPhotos(db, cloud)).candidates, 0);
+  });
+  await t.test("preview cannot delete and only sees its configured cloud", async () => {
+    await expire();
+    assert.equal((await cleanPhotos(db, "other-cloud")).candidates, 0);
+    assert.deepEqual(await cleanPhotos(db, cloud), { candidates: 1, removed: 0, failed: 0 });
+    assert.equal(await db.photoUpload.count(), 1);
+  });
+  await t.test("a failed deletion is retried later and blocks reattachment", async () => {
+    const failure = await cleanPhotos(db, cloud, async () => { throw new Error("provider offline"); });
+    assert.equal(failure.failed, 1);
+    assert.equal((await cleanPhotos(db, cloud)).candidates, 0);
+    await assert.rejects(attach(owner, [url]), UnavailablePhoto);
+    await expire();
+    const calls = [];
+    const destroy = async id => { calls.push(id); };
+    const reports = await Promise.all([cleanPhotos(db, cloud, destroy), cleanPhotos(db, cloud, destroy)]);
+    assert.equal(reports[0].removed + reports[1].removed, 1);
+    assert.equal(calls.length, 1);
+    assert.ok(url.endsWith(calls[0] + ".jpg"));
+    assert.equal(await db.photoUpload.count(), 0);
+    await assert.rejects(attach(owner, [url]), UnavailablePhoto);
+  });
+  await t.test("interrupted uploads can be reclaimed without a client-supplied ID", async () => {
+    await assert.rejects(registerPhoto(db, owner, cloud, async () => { throw new Error("interrupted"); }));
+    await expire();
+    assert.equal((await cleanPhotos(db, cloud, async () => {})).removed, 1);
+  });
+  await t.test("migration installs the listing and inbox indexes", async () => {
+    const names = (await instance.query("SELECT indexname FROM pg_indexes WHERE schemaname='public'")).map(row => row.indexname);
+    for (const index of ["Property_status_listingFor_createdAt_id_idx", "Property_images_idx",
+      "Lead_buyerId_createdAt_id_idx", "Lead_propertyId_createdAt_idx", "SavedProperty_propertyId_idx"]) {
+      assert.ok(names.includes(index), index);
+    }
+  });
+});

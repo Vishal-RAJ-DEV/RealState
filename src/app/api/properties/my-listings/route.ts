@@ -1,4 +1,5 @@
-import { unauthorized } from "@/lib/api-errors";
+import { serverError, unauthorized } from "@/lib/api-errors";
+import { propertyInclude } from "@/lib/property-writes";
 import { NextResponse } from "next/server";
 import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
@@ -13,24 +14,8 @@ export async function GET() {
 
     const properties = await db.property.findMany({
       where: { sellerId: user.id },
-      include: {
-        seller: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            image: true,
-            createdAt: true,
-          },
-        },
-        _count: {
-          select: { leads: true },
-        },
-        plotDetails: true,
-        flatDetails: true,
-        pgDetails: true,
-      },
-      orderBy: { createdAt: "desc" },
+      include: propertyInclude,
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     });
 
     const stats = {
@@ -46,13 +31,7 @@ export async function GET() {
       properties: properties.map(mapPropertyToFrontend),
       stats,
     });
-  } catch (error) {
-    console.error("Error fetching my listings:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to load your listings.",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return serverError("listing.owned", "Failed to load your listings.");
   }
 }

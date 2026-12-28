@@ -1,5 +1,5 @@
+import { invalidBody, serverError, unauthorized } from "@/lib/api-errors";
 import { z } from "zod";
-import { invalidBody, unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { getCurrentDbUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
@@ -54,14 +54,8 @@ export async function GET() {
     }));
 
     return NextResponse.json(transformedLeads);
-  } catch (error) {
-    console.error("Error fetching received leads:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to load received leads.",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return serverError("inquiry.received", "Failed to load received leads.");
   }
 }
 
@@ -86,6 +80,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ updated: true });
   } catch (error) {
     if (error instanceof SyntaxError) return invalidBody();
-    return NextResponse.json({ error: "Could not update inquiry" }, { status: 500 });
+    return serverError("inquiry.update", "Could not update inquiry");
   }
 }

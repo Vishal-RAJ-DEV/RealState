@@ -1,7 +1,7 @@
+import { invalidBody, serverError } from "@/lib/api-errors";
 import { sendLink } from "@/lib/account-actions";
 import { allow } from "@/lib/limits";
 import { Prisma } from "@prisma/client";
-import { invalidBody } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/prisma";
@@ -59,10 +59,6 @@ export async function POST(req: NextRequest) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "Email already registered" }, { status: 409 });
     }
-    console.error("Could not register account");
-    return NextResponse.json(
-      { error: "Something went wrong" },
-      { status: 500 }
-    );
+    return serverError("auth.signup", "Something went wrong");
   }
 }

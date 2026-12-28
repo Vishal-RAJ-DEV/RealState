@@ -14,7 +14,8 @@
     "test:account": "node --test tests/account.test.cjs",
     "db:seed": "ts-node --compiler-options \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed.ts",
     "postinstall": "prisma generate",
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs",
+    "photos:cleanup": "ts-node --compiler-options \"{\\\"module\\\":\\\"CommonJS\\\"}\" scripts/clean-photos.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

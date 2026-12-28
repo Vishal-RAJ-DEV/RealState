@@ -1,4 +1,4 @@
-import { invalidBody } from "@/lib/api-errors";
+import { invalidBody, serverError } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { propertyInclude } from "@/lib/property-writes";
 import { mapPropertyToFrontend } from "@/lib/property-mapper";
@@ -29,12 +29,8 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({ savedIds: saved.map(s => s.propertyId) });
-  } catch (error) {
-    console.error("Error fetching saved properties:", error);
-    return NextResponse.json(
-      { error: "Failed to load saved properties." },
-      { status: 500 }
-    );
+  } catch {
+    return serverError("saves.list", "Failed to load saved properties.");
   }
 }
 
@@ -56,39 +52,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const property = await db.property.findUnique({
-      where: { id: propertyId },
-      select: { id: true },
+    return await db.$transaction(async tx => {
+      // Serialize toggles from the same account, including when no save exists yet.
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Property" WHERE id = ${propertyId} FOR KEY SHARE`;
+      if (!rows.length) return NextResponse.json({ error: "Property not found" }, { status: 404 });
+      const where = { userId: user.id, propertyId };
+      const removed = await tx.savedProperty.deleteMany({ where });
+      if (removed.count) return NextResponse.json({ saved: false });
+      await tx.savedProperty.create({ data: where });
+      return NextResponse.json({ saved: true }, { status: 201 });
     });
-    if (!property) {
-      return NextResponse.json(
-        { error: "Property not found" },
-        { status: 404 }
-      );
-    }
-
-    const existing = await db.savedProperty.findUnique({
-      where: { userId_propertyId: { userId: user.id, propertyId } },
-    });
-
-    if (existing) {
-      await db.savedProperty.delete({
-        where: { id: existing.id },
-      });
-      return NextResponse.json({ saved: false });
-    }
-
-    await db.savedProperty.create({
-      data: { userId: user.id, propertyId },
-    });
-
-    return NextResponse.json({ saved: true }, { status: 201 });
   } catch (error) {
     if (error instanceof SyntaxError) return invalidBody();
-    console.error("Error toggling saved property:", error);
-    return NextResponse.json(
-      { error: "Failed to save property." },
-      { status: 500 }
-    );
+    return serverError("saves.toggle", "Failed to save property.");
   }
 }

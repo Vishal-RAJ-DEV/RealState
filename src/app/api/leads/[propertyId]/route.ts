@@ -1,6 +1,6 @@
+import { invalidBody, rateLimited, serverError } from "@/lib/api-errors";
 import { mailOrigin, sendEmail } from "@/lib/mail";
 import { allow } from "@/lib/limits";
-import { invalidBody } from "@/lib/api-errors";
 import { ZodError } from "zod";
 import { NextResponse } from "next/server";
 import { getCurrentDbUser } from "@/lib/current-user";
@@ -25,40 +25,36 @@ export async function POST(
     const json = await request.json();
     const validated = leadSchema.parse(json);
 
-    // Verify property exists
-    const property = await db.property.findUnique({
-      where: { id: propertyId },
-      select: { status: true, seller: { select: { id: true, email: true, emailVerified: true } } },
+    const sender = buyerId || validated.email.toLowerCase();
+    if (!await allow("inquiry", sender, 12)) return rateLimited();
+    if (!buyerId && !await allow("guest-listing", propertyId, 30)) return rateLimited();
+
+    const result = await db.$transaction(async tx => {
+      // Lock until the inquiry commits so a status change cannot slip between reads and writes.
+      const [property] = await tx.$queryRaw<{
+        status: string; id: string; email: string; emailVerified: Date | null;
+      }[]>`
+        SELECT p.status::text, u.id, u.email, u."emailVerified"
+        FROM "Property" p JOIN "User" u ON u.id = p."sellerId"
+        WHERE p.id = ${propertyId} FOR SHARE OF p`;
+      if (!property) return null;
+      if (property.status !== "ACTIVE") return false;
+      const lead = await tx.lead.create({
+        data: { propertyId, buyerId, ...validated },
+        select: { id: true, createdAt: true },
+      });
+      return { seller: property, lead };
     });
-
-    if (!property) {
-      return NextResponse.json(
-        { error: "Property not found" },
-        { status: 404 }
-      );
-    }
-
-    if (property.status !== "ACTIVE") {
-      return NextResponse.json({ error: "This listing is no longer available" }, { status: 409 });
-    }
-
-    const lead = await db.lead.create({
-      data: {
-        propertyId,
-        buyerId,
-        name: validated.name,
-        phone: validated.phone,
-        email: validated.email,
-        message: validated.message ?? null,
-      },
-    });
+    if (result === null) return NextResponse.json({ error: "Property not found" }, { status: 404 });
+    if (!result) return NextResponse.json({ error: "This listing is no longer available" }, { status: 409 });
+    const { seller, lead } = result;
 
     // In-app notifications are persisted with the inquiry. Email is best effort.
     const origin = mailOrigin();
-    if (origin && property.seller.emailVerified) {
+    if (origin && seller.emailVerified) {
       try {
-        if (await allow("alert", property.seller.id, 5)) {
-          await sendEmail(property.seller.email, "New inquiry · PropFinder",
+        if (await allow("alert", seller.id, 5)) {
+          await sendEmail(seller.email, "New inquiry · PropFinder",
             `A buyer contacted you about a listing. View your inquiries at ${origin}/dashboard#inquiries`);
         }
       } catch {
@@ -84,12 +80,6 @@ export async function POST(
         { status: 400 }
       );
     }
-    console.error("Error creating lead:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to create lead.",
-      },
-      { status: 500 },
-    );
+    return serverError("inquiry.create", "Failed to create lead.");
   }
 }
