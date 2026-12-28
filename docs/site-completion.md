@@ -16,7 +16,9 @@ contact details to publish.
 Run `npm run test:site` for page content and destination checks. Run
 `npm run lint` and `npm run build` for framework and type checks.
 
-The optional browser suite creates and deletes a listing. Use an isolated
+The optional browser suite changes the demo seller profile, creates and
+deletes a listing, saves properties and sends local test inquiries. Start
+each run from a new database and discard it afterwards. Use an isolated
 checkout and a freshly seeded, disposable local database as described in
 [database safety](database-safety.md). Check both database URLs, keep
 external provider credentials unset, and set `NEXTAUTH_URL` to
@@ -45,3 +47,20 @@ It cannot detect the server's database connection.
   counting behavior. Seller previews use the authenticated preview query.
 - Sold and rented listings remain accessible by link. New inquiries return
   HTTP 409 until the owner reactivates the listing.
+
+## Frontend review
+
+| Finding | Behavior to verify |
+| --- | --- |
+| Profile settings were embedded in the seller dashboard. | Open `/profile` from the account navigation. Update contact details and reload. Open Account security for password and verification actions. |
+| Buyers could send inquiries but had no history. | Open `/inquiries`. The server selects messages by signed-in buyer ID, newest first. Guest messages stay separate. Deleting a listing removes its inquiries under the existing database cascade. |
+| Saved listings lacked side-by-side comparison. | Select two or three on `/saved`. Compare price, availability, location, area, beds, bathrooms and amenities. Selection lasts for this visit. |
+| The city dropdown came from a fixed list. | Check `/search` after publishing a listing in a new city. The options come from active inventory when the route renders. |
+| List view showed vertically stacked cards. | On tablet and desktop, switch between grid and list. The latter puts details next to the photo. Phones keep a single column. |
+| The mobile posting transition briefly exceeded the viewport. | Move through the form and check that the heading stays visible and the final field clears the fixed controls. |
+
+The homepage uses the existing local property photos as illustrations.
+The scene controls change the background only. Search results and featured
+listings use the properties API. Profile updates use the profile API and
+refresh the session. Sent history uses a server-side Prisma read. This
+release adds no third-party service or database migration.

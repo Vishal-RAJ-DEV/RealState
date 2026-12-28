@@ -73,12 +73,12 @@ export default function AccountForm({ action }: { action: keyof typeof labels })
   );
   if (missingLink) return (
     <p role="alert">This link is incomplete. Open the full link from your email or{' '}
-      <Link className="underline" href={action === 'reset' ? '/account/forgot' : '/dashboard'}>request another link</Link>.
+      <Link className="underline" href={action === 'reset' ? '/account/forgot' : '/profile'}>request another link</Link>.
     </p>
   );
   if (action === 'setup') {
     if (status === 'loading') return <p role="status">Checking your account…</p>;
-    if (data?.user.hasPassword) return <p>You already have a password. <Link className="underline" href="/dashboard">Go to account security</Link></p>;
+    if (data?.user.hasPassword) return <p>You already have a password. <Link className="underline" href="/profile">Go to account security</Link></p>;
     if (!data?.user.googleSession || !data.user.verified) return (
       <p>Sign in with the Google account that requested this link, then reopen the email in the same browser.{' '}
         <a className="underline" href={data ? '/dashboard' : '/login'}>{data ? 'Go to dashboard' : 'Go to login'}</a>

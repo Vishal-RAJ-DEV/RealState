@@ -56,7 +56,8 @@ export const pages = {
     group: 'Resources', title: 'Help center',
     summary: 'Answers about signing in, saved properties, photos and buyer messages.',
     sections: [
-      ['How do I add a password after Google sign-in?', 'Sign in with Google and open Account security in your dashboard. Choose Set password and open the email link in that browser within 15 minutes. You can keep using Google.', 'Account security', '/dashboard'],
+      ['Where are my messages?', 'Open Sent inquiries to revisit messages you sent while signed in. Guest messages stay separate even if the email address matches your account.', 'Sent inquiries', '/inquiries'],
+      ['How do I add a password after Google sign-in?', 'Sign in with Google and open Account security in your profile. Choose Set password and open the email link in that browser within 15 minutes. You can keep using Google.', 'Account security', '/profile'],
       ['Where is my reset email?', 'For an existing password, use Forgot password and check spam. A reset link expires after 30 minutes. A Google-only account needs a first password before it can use recovery.', 'Request a reset', '/account/forgot'],
       ['Why did my photo fail?', 'Choose up to eight photos. Each file must be JPEG, PNG, WebP, GIF or AVIF, at most 10 MB and within the 40 megapixel limit. Try a smaller export if the photo fails.', 'Post a listing', '/post'],
       ['Where are my inquiries?', 'On your dashboard, the bell opens unread messages. Choose Received Leads and select All inquiries to see older conversations. Set the status to Contacted or Closed as you follow up.', 'See inquiries', '/dashboard#inquiries'],
@@ -76,10 +77,10 @@ export const pages = {
     group: 'Legal', title: 'Privacy notice',
     summary: 'What information the application uses and who can see it.',
     sections: [
-      ['Accounts and saved listings', 'PropFinder stores account details, saved listing IDs and sign-in information in PostgreSQL. Password accounts store a password hash. Google sign-in uses your Google identity and profile information.', 'Manage your profile', '/dashboard'],
+      ['Accounts and saved listings', 'PropFinder stores account details, saved listing IDs and sign-in information in PostgreSQL. Password accounts store a password hash. Google sign-in uses your Google identity and profile information.', 'Manage your profile', '/profile'],
       ['What becomes public?', 'Your listing includes the information and photos you publish, along with your name and any public phone number. Listing images are hosted through Cloudinary. Avoid publishing sensitive details in images or descriptions.', 'Review your listings', '/dashboard'],
       ['Buyer inquiries', 'Submitting an inquiry shares your name, email, phone number and message with the listing owner. An inquiry can also be associated with your signed-in account. Owners can manage these messages in their dashboard.', 'Learn about inquiries', '/help'],
-      ['Email and sign-in', 'When configured, Resend processes account emails and seller alerts. Account actions also use expiring tokens and request counters. You can edit your name and phone in the dashboard.', 'Read the cookie notice', '/cookies'],
+      ['Email and sign-in', 'When configured, Resend processes account emails and seller alerts. Account actions also use expiring tokens and request counters. You can edit your name and phone in your profile.', 'Read the cookie notice', '/cookies'],
     ],
   },
   cookies: {

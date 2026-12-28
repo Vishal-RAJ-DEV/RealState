@@ -1,25 +1,17 @@
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
-
-const searches = [
-  ['Buy', 'Homes and plots for sale'],
-  ['Rent', 'Homes for rent'],
-  ['PG', 'Paying guest rooms'],
-];
+import { ArrowRight } from 'lucide-react';
 
 export default function StatsSection() {
   return (
-    <section aria-label="Browse properties" className="bg-charcoal text-cream">
-      <div className="mx-auto max-w-7xl grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-cream/20">
-        {searches.map(([type, title]) => (
-          <Link key={type} href={`/search?type=${type}`}
-            className="group px-6 py-10 lg:p-14 hover:bg-white/5 transition-colors">
-            <span className="flex justify-between items-center font-serif text-4xl mb-3">
-              {type}<ArrowUpRight aria-hidden className="group-hover:text-crimson" />
-            </span>
-            <span className="text-cream/75">{title}</span>
-          </Link>
-        ))}
+    <section className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16 pb-16">
+      <div className="bg-white rounded-2xl p-7 lg:p-12 flex flex-wrap gap-6 items-center justify-between">
+        <div>
+          <h2 className="text-3xl sm:text-4xl">Have a property to list?</h2>
+          <p className="mt-3 text-charcoal/70">Add photos, set your price and manage inquiries in your dashboard.</p>
+        </div>
+        <Link href="/post" className="flex gap-3 items-center bg-charcoal text-white px-6 py-4 rounded-full hover:bg-crimson transition-colors">
+          Post a property <ArrowRight size={18} />
+        </Link>
       </div>
     </section>
   );

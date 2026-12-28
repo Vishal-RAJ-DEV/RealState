@@ -23,7 +23,7 @@ test("unknown and inherited keys cannot resolve to pages", () => {
   }
 });
 
-const routes = new Set([...slugs, "account/forgot", "dashboard", "search", "post", "saved"]);
+const routes = new Set([...slugs, "account/forgot", "profile", "inquiries", "dashboard", "search", "post", "saved"]);
 for (const slug of slugs) {
   test(`/${slug} provides labelled links to known internal routes`, () => {
     const sections = getPage(slug).sections;
