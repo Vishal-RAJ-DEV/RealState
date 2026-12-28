@@ -7,7 +7,7 @@ export default function AccountPage({ params }: { params: { action: string } }) 
   const { action } = params;
   if (action !== "forgot" && action !== "reset" && action !== "verify" && action !== "setup") notFound();
   return (
-    <main className="min-h-screen bg-cream grid place-items-center px-4 py-28">
+    <div className="min-h-screen bg-cream grid place-items-center px-4 py-28">
       <section className="w-full max-w-md rounded-2xl bg-white p-7 shadow-sm">
         <h1 className="font-serif text-3xl mb-4">
           {action === "setup" ? "Set your password" : action === "verify" ? "Confirm your email" : action === "reset" ? "Choose a new password" : "Forgot password?"}
@@ -21,6 +21,6 @@ export default function AccountPage({ params }: { params: { action: string } }) 
         <AccountForm key={action} action={action} />
         {action === "forgot" && <a href="/login" className="block text-sm mt-4 text-crimson underline">Back to login</a>}
       </section>
-    </main>
+    </div>
   );
 }

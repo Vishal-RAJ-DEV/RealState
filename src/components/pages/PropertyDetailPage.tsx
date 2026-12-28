@@ -171,6 +171,10 @@ export default function PropertyDetailPage({ property }: { property: Property })
   function openContact() {
     setContactError('');
     setContactSuccess('');
+    const user = state.currentUser;
+    if (user) setContactForm(form => ({
+      ...form, name: form.name || user.name, email: form.email || user.email, phone: form.phone || user.phone,
+    }));
     dialog.current?.showModal();
   }
 
@@ -505,6 +509,7 @@ export default function PropertyDetailPage({ property }: { property: Property })
           {contactSuccess ? (
             <div role="status" className="p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700 mb-4">
               {contactSuccess}
+              {state.isAuthenticated && <a className="block underline mt-2" href="/inquiries">View sent inquiries</a>}
             </div>
           ) : (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void handleContactSubmit(); }}>

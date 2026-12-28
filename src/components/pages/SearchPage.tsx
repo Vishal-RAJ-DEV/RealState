@@ -6,10 +6,9 @@ import { SlidersHorizontal, X, Search, Grid3X3, LayoutList } from 'lucide-react'
 import PropertyCard from '@/components/property/PropertyCard';
 import { usePropertyResults } from '@/hooks/usePropertyResults';
 import { changeSearch, searchQuery } from '@/lib/search-url';
-import { cities } from '@/data/properties';
 
 const control = 'bg-white border border-border-subtle rounded-lg px-3 py-2 text-sm min-w-0 focus:ring-2 focus:ring-crimson/40';
-const action = control + ' hover:bg-charcoal/5 disabled:opacity-40';
+const action = control + ' aria-pressed:bg-charcoal aria-pressed:text-white aria-pressed:hover:bg-charcoal transition-colors hover:bg-charcoal/5 disabled:opacity-40';
 const options = {
   furnished: { UNFURNISHED: 'Unfurnished', SEMI: 'Semi-furnished', FULLY: 'Fully furnished' },
   plotType: { RESIDENTIAL: 'Residential', COMMERCIAL: 'Commercial', AGRICULTURAL: 'Agricultural', INDUSTRIAL: 'Industrial' },
@@ -17,7 +16,7 @@ const options = {
   genderPreference: { ANY: 'No preference', MALE: 'Male', FEMALE: 'Female' },
 };
 
-function SearchContent() {
+function SearchContent({ cities }: { cities: string[] }) {
   const params = new URLSearchParams(useSearchParams().toString());
   const get = (key: string) => params.get(key) || '';
   const intent = get('type') || 'Buy';
@@ -47,7 +46,7 @@ function SearchContent() {
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => change(field, event.target.value),
   });
   const choose = (field: keyof typeof options, label: string) => (
-    <label className="grid gap-1">{label}
+    <label className="grid gap-1 min-w-0">{label}
       <select className={control} {...bind(field)}>
         <option value="">All</option>
         {Object.entries(options[field]).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -58,16 +57,16 @@ function SearchContent() {
   return (
     <div className="min-h-screen bg-cream pt-20 lg:pt-24 pb-24">
       <div className="lg:sticky lg:top-20 z-30 bg-cream/95 border-b border-border-subtle px-4 sm:px-6 lg:px-10">
-        <div className="flex flex-wrap items-center gap-2 py-3">
-          <div className={control + ' flex items-center gap-2 basis-full sm:basis-48 grow'}>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 py-3">
+          <div className={control + ' col-span-2 flex items-center gap-2 basis-full sm:basis-48 grow'}>
             <Search size={16} />
-            <input aria-label="Search properties" placeholder="Search..." className="w-full outline-none" {...bind('search')} />
+            <input aria-label="Search properties" placeholder="Search..." className="w-full min-w-0 outline-none" {...bind('search')} />
             {get('search') && <button aria-label="Clear search" onClick={() => change('search', '')}><X size={16} /></button>}
           </div>
-          <div className="flex rounded-lg overflow-hidden border border-border-subtle">
+          <div className="col-span-2 flex rounded-lg overflow-hidden border border-border-subtle">
             {['Buy', 'Rent', 'PG'].map(type => (
               <button key={type} onClick={() => change('type', type)} aria-pressed={intent === type}
-                className={'px-4 py-2 text-sm ' + (intent === type ? 'bg-charcoal text-cream' : 'bg-white')}>
+                className={'flex-1 sm:flex-none px-4 py-2 text-sm ' + (intent === type ? 'bg-charcoal text-cream' : 'bg-white')}>
                 {type}
               </button>
             ))}
@@ -99,12 +98,12 @@ function SearchContent() {
           {params.size > 0 && <button onClick={resetFilters} className="text-sm text-crimson">Clear all</button>}
         </div>
         {showFilters && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pb-4 text-sm">
-            <label className="grid gap-1">Locality<input className={control} {...bind('locality')} /></label>
-            <label className="grid gap-1">Min price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('minPrice')} /></label>
-            <label className="grid gap-1">Max price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('maxPrice')} /></label>
+          <div className="filter-panel grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pb-4 text-sm">
+            <label className="grid gap-1 min-w-0">Locality<input className={control} {...bind('locality')} /></label>
+            <label className="grid gap-1 min-w-0">Min price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('minPrice')} /></label>
+            <label className="grid gap-1 min-w-0">Max price (₹)<input className={control} type="number" min="0" step="0.01" {...bind('maxPrice')} /></label>
             {(!kind || kind === 'FLAT') && <>
-              <label className="grid gap-1">Bedrooms (BHK)<input className={control} type="number" min="1" {...bind('bhk')} /></label>
+              <label className="grid gap-1 min-w-0">Bedrooms (BHK)<input className={control} type="number" min="1" {...bind('bhk')} /></label>
               {choose('furnished', 'Furnishing')}
             </>}
             {kind === 'PLOT' && choose('plotType', 'Plot type')}
@@ -113,7 +112,7 @@ function SearchContent() {
         )}
       </div>
       <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
           <h1 className="font-serif text-2xl sm:text-3xl text-charcoal">
             {intent === 'Buy' ? 'Properties for Sale' : intent === 'Rent' ? 'Properties for Rent' : 'PG Rooms'}
           </h1>
@@ -159,7 +158,7 @@ function SearchContent() {
               : 'grid-cols-1 max-w-3xl'
           }`}>
             {properties.map((property, i) => (
-              <PropertyCard key={property.id} property={property} index={i} />
+              <PropertyCard key={property.id} property={property} index={i} compact={viewMode === 'list'} />
             ))}
           </div>
         )}
@@ -177,10 +176,10 @@ function SearchContent() {
   );
 }
 
-export default function SearchPage() {
+export default function SearchPage({ cities }: { cities: string[] }) {
   return (
     <Suspense>
-      <SearchContent />
+      <SearchContent cities={cities} />
     </Suspense>
   );
 }

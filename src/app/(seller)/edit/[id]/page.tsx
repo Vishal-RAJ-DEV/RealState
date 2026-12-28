@@ -230,27 +230,27 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-cream flex items-center justify-center">
+      <div className="min-h-screen bg-cream flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-charcoal/40" />
-      </main>
+      </div>
     );
   }
 
   if (notFound) {
     return (
-      <main className="min-h-screen bg-cream flex items-center justify-center">
+      <div className="min-h-screen bg-cream flex items-center justify-center">
         <div className="text-center">
           <h2 className="font-serif text-2xl text-charcoal mb-4">Property not found</h2>
           <button onClick={() => router.push('/dashboard')} className="bg-crimson text-white px-6 py-2.5 rounded font-medium">
             Go to Dashboard
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-cream">
       <div className="fixed top-0 left-0 right-0 z-50 bg-cream/95 backdrop-blur-md border-b border-border-subtle">
         <div className="w-full px-4 sm:px-6 lg:px-10">
           <div className="flex items-center justify-between h-16">
@@ -670,6 +670,6 @@ export default function EditPropertyPage({ params }: EditPropertyPageProps) {
           </button>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

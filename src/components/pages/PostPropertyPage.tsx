@@ -245,12 +245,12 @@ export default function PostPropertyPage() {
   const totalSteps = 3;
 
   return (
-    <main className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-cream">
       <div className="fixed top-0 left-0 right-0 z-50 bg-cream/95 backdrop-blur-md border-b border-border-subtle">
         <div className="w-full px-4 sm:px-6 lg:px-10">
           <div className="flex items-center justify-between h-16">
             <button
-              onClick={() => router.back()}
+              aria-label="Go back" onClick={() => window.history.length > 1 ? router.back() : router.push("/dashboard")}
               className="flex items-center gap-2 text-sm font-medium text-charcoal hover:text-crimson transition-colors"
             >
               <ArrowLeft size={18} />
@@ -274,15 +274,15 @@ export default function PostPropertyPage() {
         </div>
       </div>
 
-      <div className="pt-24 pb-32 px-4 sm:px-6 lg:px-10">
+      <div className="pt-24 pb-48 lg:pb-32 px-4 sm:px-6 lg:px-10">
         <div className="max-w-2xl mx-auto">
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div
                 key="step1"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
                 className="space-y-6"
               >
                 <h2 className="font-serif text-2xl text-charcoal">Property basics</h2>
@@ -413,9 +413,9 @@ export default function PostPropertyPage() {
             {step === 2 && propertyType === 'PLOT' && (
               <motion.div
                 key="step2-plot"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
                 className="space-y-6"
               >
                 <h2 className="font-serif text-2xl text-charcoal">Plot Details</h2>
@@ -566,9 +566,9 @@ export default function PostPropertyPage() {
             {step === 2 && propertyType === 'FLAT' && (
               <motion.div
                 key="step2-flat"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
                 className="space-y-6"
               >
                 <h2 className="font-serif text-2xl text-charcoal">Flat Details</h2>
@@ -737,9 +737,9 @@ export default function PostPropertyPage() {
             {step === 2 && propertyType === 'PG_ROOM' && (
               <motion.div
                 key="step2-pg"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
                 className="space-y-6"
               >
                 <h2 className="font-serif text-2xl text-charcoal">PG Room Details</h2>
@@ -904,9 +904,9 @@ export default function PostPropertyPage() {
             {step === 3 && (
               <motion.div
                 key="step3"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
                 className="space-y-6"
               >
                 <h2 className="font-serif text-2xl text-charcoal">Photos & Amenities</h2>
@@ -985,7 +985,7 @@ export default function PostPropertyPage() {
         <div className="max-w-2xl mx-auto flex gap-3">
           {step > 1 && (
             <button
-              onClick={() => { clearErrors(); setStep(step - 1); }}
+              onClick={() => { clearErrors(); window.scrollTo({ top: 0, behavior: "instant" }); setStep(step - 1); }}
               className="flex-1 py-3.5 border-2 border-charcoal text-charcoal rounded-xl font-medium hover:bg-charcoal/5 transition-colors"
             >
               Back
@@ -993,7 +993,7 @@ export default function PostPropertyPage() {
           )}
           {step < totalSteps ? (
             <button
-              onClick={() => { clearErrors(); setStep(step + 1); }}
+              onClick={() => { clearErrors(); window.scrollTo({ top: 0, behavior: "instant" }); setStep(step + 1); }}
               disabled={step === 1 ? !canProceedStep1 : !canProceedStep2}
               className="flex-1 py-3.5 bg-charcoal text-cream rounded-xl font-medium hover:bg-charcoal/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
@@ -1016,6 +1016,6 @@ export default function PostPropertyPage() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

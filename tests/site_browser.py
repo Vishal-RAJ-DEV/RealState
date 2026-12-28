@@ -86,6 +86,75 @@ def check_listing(page, api, listing):
     print("PASS deleted listing and view counter return 404")
 
 
+def check_account(page, api, guest):
+    page.goto(HOST + "/dashboard")
+    page.get_by_role("navigation", name="My account").get_by_text("Profile").click()
+    page.get_by_role("button", name="Edit profile").click()
+    page.get_by_label("Full name").fill("Test Seller")
+    page.get_by_label("Phone number").fill("9876543210")
+    page.get_by_role("button", name="Save profile").click()
+    expect(page.get_by_text("Profile saved.", exact=True)).to_be_visible()
+    page.reload()
+    expect(page.get_by_role("heading", name="Test Seller")).to_be_visible()
+    page.get_by_text("Account security", exact=True).click()
+    expect(page.get_by_label("Current password")).to_be_visible()
+    print("PASS profile persists, security controls available")
+
+    properties = api.get(HOST + "/api/properties").json()["properties"]
+    for item in properties:
+        assert api.post(HOST + "/api/saved-properties", data={"propertyId": item["id"]}).ok
+    page.goto(HOST + "/saved")
+    choices = page.get_by_role("checkbox", name="Compare")
+    expect(choices).to_have_count(4)
+    for i in range(3):
+        choices.nth(i).check()
+    expect(choices.last).to_be_disabled()
+    expect(page.locator("table thead a")).to_have_count(3)
+    page.get_by_text("Clear selection").click()
+    expect(page.locator("table")).to_have_count(0)
+    print("PASS comparison limit and reset")
+
+    url = HOST + "/api/leads/" + properties[0]["id"]
+    contact = dict(name="Test Seller", email="seller1@propfinder.com", phone="9876543210")
+    assert guest.post(url, data=dict(**contact, message="Guest only")).status == 201
+    assert api.post(url, data=dict(**contact, message="My private inquiry")).status == 201
+    page.goto(HOST + "/inquiries")
+    expect(page.get_by_text("My private inquiry")).to_be_visible()
+    expect(page.get_by_text("Guest only")).to_have_count(0)
+    print("PASS sent inquiries exclude guest records with matching email")
+    for route in ["/profile", "/inquiries"]:
+        assert guest.get(HOST + route).url.endswith("/login")
+    print("PASS guest account redirects")
+
+    for width in [360, 768, 1366]:
+        page.set_viewport_size({"width": width, "height": 820})
+        for route in ["/", "/profile", "/dashboard", "/inquiries", "/saved", "/search", "/post"]:
+            page.goto(HOST + route)
+            if route == "/profile":
+                page.get_by_text("Account security", exact=True).click()
+            if route == "/search":
+                page.get_by_role("button", name="Filters", exact=True).first.click()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, route)
+        print("PASS layout at", width)
+
+    page.goto(HOST + "/search")
+    expect(page.get_by_label("City", exact=True).locator("option")).to_have_text(["All Cities", "Noida"])
+    page.get_by_role("button", name="Account menu").click()
+    page.get_by_role("menuitem", name="My profile").click()
+    expect(page.get_by_role("heading", name="My profile")).to_be_visible()
+    print("PASS inventory city filter and desktop profile navigation")
+
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(HOST + "/")
+    page.get_by_label("Next scene").click()
+    expect(page.locator("img.hero-photo")).to_have_css("animation-name", "none")
+    expect(page.get_by_text("Light-filled apartment")).to_be_attached()
+    page.get_by_role("search").get_by_role("button", name="Rent").click()
+    page.get_by_role("search").get_by_role("button", name="Search properties").click()
+    page.wait_for_url("**/search?type=Rent")
+    print("PASS reduced motion, photography controls and rental search")
+
+
 if __name__ == "__main__":
     if os.getenv("AUDIT_DISPOSABLE") != "yes":
         raise SystemExit("Use a disposable demo database only.")
@@ -103,4 +172,7 @@ if __name__ == "__main__":
             details=dict(bedrooms=2, bathrooms=1), images=["/images/prop_1.jpg", "/images/prop_2.jpg"]))
         assert response.status == 201
         check_listing(page, context.request, response.json())
+        guest = playwright.request.new_context()
+        check_account(page, context.request, guest)
+        guest.dispose()
         browser.close()

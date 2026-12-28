@@ -1,6 +1,6 @@
 'use client';
 
-import ProfileEditor from './ProfileEditor';
+import AccountNav from '@/components/layout/AccountNav';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -210,17 +210,17 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="pt-20 pb-32 px-4 sm:px-6 lg:px-10">
+      <div className="pt-20 pb-32 px-4 sm:px-6 lg:px-10 max-w-[1440px] mx-auto">
+        <AccountNav />
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-8 [overflow-wrap:anywhere]"
         >
           <h2 className="font-serif text-2xl sm:text-3xl text-charcoal">
-            {greeting()}, {state.currentUser?.name || 'Guest'}
+            {greeting()}, {state.currentUser?.name || 'there'}
           </h2>
           <p className="text-muted-foreground mt-1">Here&apos;s what&apos;s happening with your properties</p>
-          <ProfileEditor />
         </motion.div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
@@ -309,7 +309,7 @@ export default function DashboardPage() {
                         className="w-14 h-14 rounded-lg object-cover"
                       />
                     </Link>
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                       <Link href={`/property/${property.id}`}>
                         <h4 className="font-medium text-charcoal text-sm truncate hover:text-crimson transition-colors">
                           {property.title}
@@ -395,7 +395,7 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="lg:w-[400px] shrink-0 space-y-8">
+          <div className="lg:w-[360px] min-w-0 shrink-0 space-y-8 [overflow-wrap:anywhere]">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-serif text-xl text-charcoal">Saved Properties</h3>
@@ -473,7 +473,7 @@ export default function DashboardPage() {
                           />
                         )}
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium text-charcoal text-sm truncate">{lead.property?.title}</p>
+                          <p className="font-medium text-charcoal text-sm truncate"><Link href={`/property/${lead.property.id}`}>{lead.property.title}</Link></p>
                           <p className="text-xs text-muted-foreground">{lead.property?.city} &middot; {formatAmount(lead.property?.price || 0)}</p>
                         </div>
                       </div>
@@ -483,11 +483,11 @@ export default function DashboardPage() {
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Mail size={12} />
-                          {lead.buyer?.email}
+                          <a className="hover:underline" href={`mailto:${lead.buyer.email}`}>{lead.buyer.email}</a>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Phone size={12} />
-                          {lead.buyer?.phone}
+                          <a className="hover:underline" href={`tel:${lead.buyer.phone.replace(/[^+0-9]/g, "")}`}>{lead.buyer.phone}</a>
                         </div>
                         {lead.message && (
                           <p className="text-xs text-muted-foreground mt-1 italic">&ldquo;{lead.message}&rdquo;</p>

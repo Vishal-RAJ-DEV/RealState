@@ -88,7 +88,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
   };
 
   return (
-    <main className="min-h-screen bg-cream flex items-center justify-center px-4">
+    <div className="min-h-screen bg-cream flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -127,9 +127,9 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
           <AnimatePresence mode="wait">
             <motion.form
               key={isLogin ? 'login' : 'signup'}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
               onSubmit={handleSubmit}
               className="space-y-4"
             >
@@ -269,6 +269,6 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
           </p>
         </motion.div>
       </div>
-    </main>
+    </div>
   );
 }
