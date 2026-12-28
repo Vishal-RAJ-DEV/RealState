@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import AccountForm from "@/components/pages/AccountForm";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 export default function AccountPage({ params }: { params: { action: string } }) {
   const { action } = params;
   if (action !== "forgot" && action !== "reset" && action !== "verify" && action !== "setup") notFound();

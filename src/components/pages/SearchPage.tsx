@@ -56,7 +56,7 @@ function SearchContent() {
   );
   const count = Array.from(params.keys()).filter(key => !['page', 'sort', 'type'].includes(key)).length;
   return (
-    <main className="min-h-screen bg-cream pt-20 lg:pt-24 pb-24">
+    <div className="min-h-screen bg-cream pt-20 lg:pt-24 pb-24">
       <div className="lg:sticky lg:top-20 z-30 bg-cream/95 border-b border-border-subtle px-4 sm:px-6 lg:px-10">
         <div className="flex flex-wrap items-center gap-2 py-3">
           <div className={control + ' flex items-center gap-2 basis-full sm:basis-48 grow'}>
@@ -173,7 +173,7 @@ function SearchContent() {
           </nav>
         )}
       </div>
-    </main>
+    </div>
   );
 }
 

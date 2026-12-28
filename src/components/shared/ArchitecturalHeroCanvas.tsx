@@ -39,7 +39,7 @@ const fragmentShaderSource = `
 
 export default function ArchitecturalHeroCanvas() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const mountedRef = useRef(true);
+
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -57,7 +57,13 @@ export default function ArchitecturalHeroCanvas() {
     );
     camera.position.z = 180;
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    } catch {
+      // Keep the solid hero background when WebGL is unavailable.
+      return;
+    }
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x1a1a1a, 1);
@@ -113,7 +119,7 @@ export default function ArchitecturalHeroCanvas() {
     let animationFrameId: number;
 
     const animate = () => {
-      if (!mountedRef.current) return;
+      if (!visible || document.hidden) return;
       animationFrameId = requestAnimationFrame(animate);
       const elapsedTime = clock.getElapsedTime();
 
@@ -129,7 +135,17 @@ export default function ArchitecturalHeroCanvas() {
 
       renderer.render(scene, camera);
     };
-    animate();
+    let visible = false;
+    const refresh = () => {
+      cancelAnimationFrame(animationFrameId);
+      animate();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      refresh();
+    });
+    observer.observe(mountNode);
+    document.addEventListener('visibilitychange', refresh);
 
     const handleResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -139,7 +155,8 @@ export default function ArchitecturalHeroCanvas() {
     window.addEventListener('resize', handleResize);
 
     return () => {
-      mountedRef.current = false;
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', refresh);
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('resize', handleResize);
@@ -158,7 +175,7 @@ export default function ArchitecturalHeroCanvas() {
     <div
       ref={mountRef}
       className="absolute inset-0 z-0"
-      style={{ touchAction: 'none' }}
+      aria-hidden
     />
   );
 }

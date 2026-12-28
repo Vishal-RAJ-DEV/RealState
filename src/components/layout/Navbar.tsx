@@ -20,6 +20,20 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [mobileMenuOpen]);
+
+  const hasPageHeader = /^\/(property|properties|edit)\//.test(pathname)
+    || pathname === '/dashboard' || pathname === '/post';
+
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }
@@ -41,7 +55,7 @@ export default function Navbar() {
 
   return (
     <>
-      <nav
+      {!hasPageHeader && <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${navBg}`}
       >
         <div className="w-full px-4 sm:px-6 lg:px-10">
@@ -95,6 +109,8 @@ export default function Navbar() {
             </div>
 
             <button
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className={`lg:hidden p-2 ${textColor}`}
             >
@@ -102,10 +118,10 @@ export default function Navbar() {
             </button>
           </div>
         </div>
-      </nav>
+      </nav>}
 
       <AnimatePresence>
-        {mobileMenuOpen && (
+        {!hasPageHeader && mobileMenuOpen && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}

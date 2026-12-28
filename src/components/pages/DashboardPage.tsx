@@ -38,22 +38,47 @@ export default function DashboardPage() {
   const [mutationError, setMutationError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const [listingError, setListingError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const filteredListings = myListings.filter(item => statusFilter === 'ALL' || item.status === statusFilter);
+
   useEffect(() => {
-    const fetchMyListings = async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function fetchMyListings() {
+      setLoading(true);
+      setListingError(false);
       try {
-        const res = await fetch('/api/properties/my-listings');
-        if (res.ok) {
-          const data = await res.json();
-          setMyListings(data.properties);
-        }
-      } catch (error) {
-        console.error('Error fetching my listings:', error);
+        const res = await fetch('/api/properties/my-listings', { signal, cache: 'no-store' });
+        if (!res.ok) throw new Error('Listing request failed');
+        const data = await res.json();
+        if (!signal.aborted) setMyListings(data.properties);
+      } catch {
+        if (!signal.aborted) setListingError(true);
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
+    }
+    void fetchMyListings();
+    return () => controller.abort();
+  }, [retry]);
+
+  useEffect(() => {
+    if (!showMenu) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Element && event.target.closest('[data-listing-menu]'))) setShowMenu(null);
     };
-    fetchMyListings();
-  }, []);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowMenu(null);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [showMenu]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,9 +149,9 @@ export default function DashboardPage() {
   };
 
   const displayStats = [
-    { label: 'My Listings', value: myListings.length, icon: Building2, color: 'bg-crimson/10 text-crimson' },
-    { label: 'Total Views', value: myListings.reduce((sum, p) => sum + p.views, 0), icon: Eye, color: 'bg-blue-50 text-blue-600' },
-    { label: 'Inquiries', value: leads.length, icon: Phone, color: 'bg-green-50 text-green-600' },
+    { label: 'My Listings', value: loading || listingError ? '—' : myListings.length, icon: Building2, color: 'bg-crimson/10 text-crimson' },
+    { label: 'Total Views', value: loading || listingError ? '—' : myListings.reduce((sum, p) => sum + p.views, 0), icon: Eye, color: 'bg-blue-50 text-blue-600' },
+    { label: 'Inquiries', value: inboxError ? '—' : leads.length, icon: Phone, color: 'bg-green-50 text-green-600' },
     { label: 'Saved', value: savedProperties.length, icon: Heart, color: 'bg-amber-50 text-amber-600' },
   ];
 
@@ -138,7 +163,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <main className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-cream">
       <div className="fixed top-0 left-0 right-0 z-50 bg-cream/95 backdrop-blur-md border-b border-border-subtle">
         <div className="w-full px-4 sm:px-6 lg:px-10">
           <div className="flex items-center justify-between h-16">
@@ -217,7 +242,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-serif text-xl text-charcoal">My Listings</h3>
               <button
@@ -230,11 +255,30 @@ export default function DashboardPage() {
             </div>
 
             {mutationError && <p role="alert" className="text-crimson">{mutationError}</p>}
-            {loading ? (
+            {myListings.length > 0 && (
+              <label className="flex items-center gap-3 text-sm mb-4">
+                Listing status
+                <select className="border rounded-lg bg-white px-3 py-2" value={statusFilter}
+                  onChange={event => setStatusFilter(event.target.value)}>
+                  <option value="ALL">All ({myListings.length})</option>
+                  {Object.entries(statusLabels).map(([value, label]) => (
+                    <option key={value} value={value}>{label} ({myListings.filter(p => p.status === value).length})</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {listingError ? (
+              <div role="alert" className="rounded-xl p-6 bg-white">
+                Could not load your listings.
+                <button className="ml-2 underline text-crimson" onClick={() => setRetry(value => value + 1)}>Retry</button>
+              </div>
+            ) : loading ? (
               <div className="bg-white rounded-xl p-8 border border-border-subtle text-center">
                 <div className="w-8 h-8 border-2 border-charcoal/20 border-t-charcoal rounded-full animate-spin mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground">Loading your listings...</p>
               </div>
+            ) : myListings.length > 0 && filteredListings.length === 0 ? (
+              <p role="status">No listings match this status.</p>
             ) : myListings.length === 0 ? (
               <div className="bg-white rounded-xl p-8 border border-border-subtle text-center">
                 <Building2 size={40} className="mx-auto text-charcoal/20 mb-3" />
@@ -249,12 +293,12 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {myListings.map((property) => (
+                {filteredListings.map((property) => (
                   <motion.div
                     key={property.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="bg-white rounded-xl p-4 border border-border-subtle flex items-center gap-4"
+                    className="bg-white rounded-xl p-3 sm:p-4 border border-border-subtle flex items-center gap-2 sm:gap-4"
                   >
                     <Link href={`/property/${property.id}`} className="block shrink-0">
                       <Image
@@ -288,8 +332,10 @@ export default function DashboardPage() {
                     }`}>
                       {statusLabels[property.status]}
                     </span>
-                    <div className="relative shrink-0">
+                    <div className="relative shrink-0" data-listing-menu>
                       <button
+                        aria-label={`Actions for ${property.title}`}
+                        aria-expanded={showMenu === property.id}
                         onClick={() => setShowMenu(showMenu === property.id ? null : property.id)}
                         className="w-8 h-8 rounded-full hover:bg-charcoal/5 flex items-center justify-center"
                       >
@@ -473,6 +519,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

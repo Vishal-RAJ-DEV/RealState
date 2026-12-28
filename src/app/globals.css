@@ -65,3 +65,5 @@
     display: none;
   }
 }
+
+body:has(dialog[open]) { overflow: hidden; }

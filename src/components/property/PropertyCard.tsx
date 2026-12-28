@@ -1,6 +1,6 @@
 'use client';
 
-import { formatAmount } from '@/lib/listing-values';
+import { statusLabels, formatAmount } from '@/lib/listing-values';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -45,13 +45,15 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
                     : 'bg-charcoal text-white'
                 }`}
               >
-                FOR {property.listingType.toUpperCase()}
+                {property.status === 'ACTIVE' ? 'FOR ' + property.listingType.toUpperCase() : statusLabels[property.status]}
               </span>
               <span className="px-3 py-1 text-xs font-medium rounded bg-white/90 text-charcoal">
                 {property.type === 'PG_ROOM' ? 'PG' : property.type.charAt(0) + property.type.slice(1).toLowerCase()}
               </span>
             </div>
             <button
+              aria-label={`Save ${property.title}`}
+              aria-pressed={isSaved}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();

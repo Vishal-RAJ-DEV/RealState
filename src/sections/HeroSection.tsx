@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, MapPin } from 'lucide-react';
@@ -16,6 +16,15 @@ export default function HeroSection() {
   const [activeTab, setActiveTab] = useState<'Buy' | 'Rent' | 'PG'>('Buy');
   const router = useRouter();
 
+  const [animate, setAnimate] = useState(false);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const update = () => setAnimate(motion.matches);
+    update();
+    motion.addEventListener('change', update);
+    return () => motion.removeEventListener('change', update);
+  }, []);
+
   const handleSearch = () => {
     const params = new URLSearchParams({ type: activeTab });
     if (searchQuery.trim()) params.set('search', searchQuery.trim());
@@ -24,7 +33,7 @@ export default function HeroSection() {
 
   return (
     <section className="relative w-full h-screen bg-charcoal overflow-hidden">
-      <ArchitecturalHeroCanvas />
+      {animate && <ArchitecturalHeroCanvas />}
 
       <div className="relative z-10 flex flex-col items-center justify-center h-full px-4">
         <motion.div

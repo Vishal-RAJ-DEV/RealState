@@ -53,13 +53,13 @@ export function UserAvatarMenu({
           <p className="truncate text-xs text-muted-foreground">{email ?? ""}</p>
         </div>
         <DropdownMenuItem asChild>
-          <Link href="#" className="cursor-pointer">
+          <Link href="/dashboard" className="cursor-pointer">
             <User className="mr-2 h-4 w-4" />
-            My Profile
+            Dashboard
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="#" className="cursor-pointer">
+          <Link href="/saved" className="cursor-pointer">
             Saved Properties
           </Link>
         </DropdownMenuItem>

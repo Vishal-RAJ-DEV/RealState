@@ -16,7 +16,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "PropFinder - Find your perfect home",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || process.env.AUTH_URL || "http://localhost:3000"),
+  title: { default: "PropFinder - Find your perfect home", template: "%s | PropFinder" },
   description: "Curated listings for modern living",
 };
 
@@ -27,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
+      <body id="top"
         className={cn(
           plusJakartaSans.variable,
           "min-h-screen bg-cream font-sans antialiased",

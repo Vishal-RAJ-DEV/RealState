@@ -1,7 +1,7 @@
 import { toSquareFeet } from "./listing-values";
-import type { PropertyWithDetails } from "@/types";
+import type { Property, PropertyWithDetails } from "@/types";
 
-export function mapPropertyToFrontend(property: PropertyWithDetails) {
+export function mapPropertyToFrontend(property: PropertyWithDetails): Property {
   const images = property.images;
 
   const details = mapDetails(property);

@@ -1,0 +1,10 @@
+import { db } from '@/lib/prisma';
+
+// Count a mounted listing, never a metadata fetch or a prefetched route.
+export async function POST(_request: Request, { params }: { params: { id: string } }) {
+  const result = await db.property.updateMany({
+    where: { id: params.id },
+    data: { views: { increment: 1 } },
+  });
+  return new Response(null, { status: result.count ? 204 : 404 });
+}
