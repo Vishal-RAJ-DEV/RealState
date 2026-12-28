@@ -1,7 +1,7 @@
+import { invalidBody, serverError, unauthorized } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { getCurrentDbUser } from "@/lib/current-user";
 import { profileSchema } from "@/lib/account";
-import { invalidBody, unauthorized } from "@/lib/api-errors";
 import { db } from "@/lib/prisma";
 
 export async function PATCH(request: Request) {
@@ -18,6 +18,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json(profile);
   } catch (error) {
     if (error instanceof SyntaxError) return invalidBody();
-    return NextResponse.json({ error: "Could not save profile." }, { status: 500 });
+    return serverError("profile.update", "Could not save profile.");
   }
 }

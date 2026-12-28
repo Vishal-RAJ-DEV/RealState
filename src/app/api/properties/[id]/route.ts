@@ -1,4 +1,5 @@
-import { unauthorized } from "@/lib/api-errors";
+import { serverError, unauthorized } from "@/lib/api-errors";
+import { changePhotos } from "@/lib/photos";
 import { NextResponse } from "next/server";
 import { parsePropertyPatch } from "@/lib/validations";
 import { getCurrentDbUser } from "@/lib/current-user";
@@ -44,14 +45,8 @@ export async function GET(
     }
 
     return NextResponse.json(mapPropertyToFrontend(property));
-  } catch (error) {
-    console.error("Error fetching property:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to load property.",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return serverError("listing.read", "Failed to load property.");
   }
 }
 
@@ -78,6 +73,9 @@ export async function PATCH(
       }
 
       const patch = parsePropertyPatch(input, stored);
+      if (patch.common.images) {
+        await changePhotos(tx, user.id, stored.images, patch.common.images);
+      }
       const subtype = patch.type === "PLOT"
         ? { plotDetails: { update: patch.details } }
         : patch.type === "FLAT"
@@ -104,36 +102,16 @@ export async function DELETE(
     const user = await getCurrentDbUser();
     if (!user) return unauthorized();
 
-    const property = await db.property.findUnique({
-      where: { id },
+    return await db.$transaction(async tx => {
+      const [row] = await tx.$queryRaw<{ sellerId: string; images: string[] }[]>`
+        SELECT "sellerId", images FROM "Property" WHERE id = ${id} FOR UPDATE`;
+      if (!row) return NextResponse.json({ error: "Property not found" }, { status: 404 });
+      if (row.sellerId !== user.id) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+      await changePhotos(tx, user.id, row.images, []);
+      await tx.property.delete({ where: { id, sellerId: user.id } });
+      return NextResponse.json({ message: "Property deleted" });
     });
-
-    if (!property) {
-      return NextResponse.json(
-        { error: "Property not found" },
-        { status: 404 }
-      );
-    }
-
-    if (property.sellerId !== user.id) {
-      return NextResponse.json(
-        { error: "Not authorized" },
-        { status: 403 }
-      );
-    }
-
-    await db.property.delete({
-      where: { id, sellerId: user.id },
-    });
-
-    return NextResponse.json({ message: "Property deleted successfully" });
-  } catch (error) {
-    console.error("Error deleting property:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to delete property.",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return serverError("listing.delete", "Failed to delete property.");
   }
 }

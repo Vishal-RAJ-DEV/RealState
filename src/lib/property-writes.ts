@@ -1,3 +1,5 @@
+import { UnavailablePhoto } from "./photos";
+import { serverError } from "./api-errors";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
@@ -24,6 +26,8 @@ export function writeError(error: unknown) {
   if (error instanceof SyntaxError) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  console.error("Property write failed", error);
-  return NextResponse.json({ error: "Could not save the listing. Please retry." }, { status: 500 });
+  if (error instanceof UnavailablePhoto) {
+    return NextResponse.json({ error: "Please upload this photo again from your account." }, { status: 403 });
+  }
+  return serverError("listing.write", "Could not save the listing. Please retry.");
 }

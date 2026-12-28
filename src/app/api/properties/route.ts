@@ -1,4 +1,6 @@
-import { unauthorized } from "@/lib/api-errors";
+import { rateLimited, serverError, unauthorized } from "@/lib/api-errors";
+import { changePhotos } from "@/lib/photos";
+import { allow } from "@/lib/limits";
 import { propertySearch } from "@/lib/property-search";
 import { NextResponse } from "next/server";
 import { getCurrentDbUser } from "@/lib/current-user";
@@ -30,14 +32,8 @@ export async function GET(request: Request) {
         hasMore: page * limit < total,
       },
     });
-  } catch (error) {
-    console.error("Error fetching properties:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to load properties.",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return serverError("listing.search", "Failed to load properties.");
   }
 }
 
@@ -54,10 +50,13 @@ export async function POST(request: Request) {
         ? { flatDetails: { create: flatData(listing.details) } }
         : { pgDetails: { create: listing.details } };
 
-    // A nested write commits the listing and its matching detail row together.
-    const property = await db.property.create({
-      data: { ...common, sellerId: user.id, ...subtype },
-      include: propertyInclude,
+    if (!await allow("listing-create", user.id, 30)) return rateLimited();
+    const property = await db.$transaction(async tx => {
+      await changePhotos(tx, user.id, [], common.images);
+      return tx.property.create({
+        data: { ...common, sellerId: user.id, ...subtype },
+        include: propertyInclude,
+      });
     });
     return NextResponse.json(mapPropertyToFrontend(property), { status: 201 });
   } catch (error) {
