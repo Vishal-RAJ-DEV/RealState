@@ -25,7 +25,7 @@ Verification links last 24 hours. Password reset links last 30 minutes. A succes
 
 ## Seller workflow
 
-- Open **Dashboard → Account security** to verify an address or change a password.
+- Open **Profile → Account security** to verify an address or change a password.
 - The bell opens unread inquiries. Use **Received Leads** to filter by status and mark an inquiry read or unread. A status change marks it read.
 - The dashboard refreshes every 60 seconds while visible and on return to the tab. Verified sellers also receive a best-effort email without buyer contact details. Email failures never roll back an inquiry.
 - Each 15-minute window allows 10 credential login attempts per address, 5 registration attempts per address, 3 forgot-password requests per address, 3 verification resends per user, 5 password changes per user and 5 inquiry emails per seller. These counters persist in PostgreSQL. They do not provide a global traffic limit.
@@ -38,7 +38,7 @@ Run `npm run test:account`, `npm run test:properties`, `npm run test:search`, `n
 
 This uses the Phase 5 schema. No additional migration or manual change to a user row is required. Configure Google sign-in and the email settings above. After upgrading, sign out and sign back in with Google once so the session records the sign-in method.
 
-1. Open **Dashboard → Account security** and confirm the displayed email address.
+1. Open **Profile → Account security** and confirm the displayed email address.
 2. Select **Set password**. Open the email link in the browser signed into the same Google account within 15 minutes. If the email app opens a different browser, reopen the original link in the signed-in browser.
 3. Enter and confirm a new password, then select **Save password**. Sign in again with either Google or the new password. Check that saved listings and seller data remain under the same account.
 

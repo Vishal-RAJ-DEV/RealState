@@ -10,8 +10,8 @@ export default function FeaturedSection() {
   const { data, error, retry } = usePropertyResults('listingFor=SALE&limit=8');
 
   return (
-    <section className="w-full py-20 lg:py-32 bg-cream">
-      <div className="w-full px-4 sm:px-6 lg:px-10">
+    <section id="featured" className="scroll-mt-20 w-full py-12 lg:py-20 bg-cream">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-16">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -24,7 +24,7 @@ export default function FeaturedSection() {
               Featured Properties
             </h2>
             <p className="text-muted-foreground text-base">
-              Handpicked listings for discerning buyers
+              Latest homes and plots for sale
             </p>
           </div>
           <Link

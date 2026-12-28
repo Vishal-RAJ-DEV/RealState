@@ -1,95 +1,30 @@
-'use client';
-
-import { useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
-import { motion, useMotionValue, useTransform } from 'framer-motion';
+import { ArrowUpRight } from 'lucide-react';
 
-const destinations = {
-  'FLATS': 'type=Buy&propertyType=FLAT',
-  'PLOTS': 'type=Buy&propertyType=PLOT',
-  'RENTALS': 'type=Rent',
-  'PG ROOMS': 'type=PG',
-  'COMMERCIAL PLOTS': 'type=Buy&propertyType=PLOT&plotType=COMMERCIAL',
-};
-const categories = Object.keys(destinations) as (keyof typeof destinations)[];
+const categories = [
+  ['Flats', 'type=Buy&propertyType=FLAT', 2],
+  ['Plots', 'type=Buy&propertyType=PLOT', 5],
+  ['Rentals', 'type=Rent', 9],
+  ['PG rooms', 'type=PG', 10],
+  ['Commercial plots', 'type=Buy&propertyType=PLOT&plotType=COMMERCIAL', 7],
+];
 
 export default function CategoriesMarquee() {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mouseX = useMotionValue(0);
-  const router = useRouter();
-
-  const imageX = useTransform(mouseX, [-500, 500], [-150, 150]);
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      mouseX.set(e.clientX - rect.left - rect.width / 2);
-    }
-  };
-
   return (
-    <section
-      ref={containerRef}
-      className="w-full py-20 lg:py-32 bg-cream overflow-hidden relative"
-      onMouseMove={handleMouseMove}
-    >
-      <motion.div
-        style={{ x: imageX }}
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none"
-      >
-        <motion.div
-          animate={{ opacity: hoveredIndex !== null ? 1 : 0, scale: hoveredIndex !== null ? 1 : 0.8 }}
-          transition={{ duration: 0.3 }}
-          className="relative w-48 h-32 sm:w-64 sm:h-44 rounded-xl overflow-hidden shadow-card"
-        >
-          {hoveredIndex !== null && (
-            <Image
-              src={`/images/prop_${(hoveredIndex % 8) + 1}.jpg`}
-              alt={categories[hoveredIndex]}
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 192px, 256px"
-            />
-          )}
-        </motion.div>
-      </motion.div>
-
-      <div className="overflow-hidden">
-        <div className="flex whitespace-nowrap animate-marquee">
-          {[...categories, ...categories].map((cat, i) => (
-            <button
-              key={`${cat}-${i}`}
-              onMouseEnter={() => setHoveredIndex(i % categories.length)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => router.push('/search?' + destinations[cat])}
-              className={`font-serif text-6xl sm:text-8xl lg:text-9xl mx-6 sm:mx-10 transition-colors duration-300 cursor-pointer ${
-                hoveredIndex === i % categories.length ? 'text-crimson' : 'text-charcoal/10 hover:text-charcoal/30'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-hidden mt-4">
-        <div className="flex whitespace-nowrap animate-marquee" style={{ animationDirection: 'reverse', animationDuration: '25s' }}>
-          {[...categories, ...categories].reverse().map((cat, i) => (
-            <button
-              key={`rev-${cat}-${i}`}
-              onMouseEnter={() => setHoveredIndex((categories.length - 1 - (i % categories.length)) % categories.length)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => router.push('/search?' + destinations[cat])}
-              className={`font-serif text-6xl sm:text-8xl lg:text-9xl mx-6 sm:mx-10 transition-colors duration-300 cursor-pointer ${
-                hoveredIndex === (categories.length - 1 - (i % categories.length)) % categories.length ? 'text-crimson' : 'text-charcoal/10 hover:text-charcoal/30'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+    <section className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-16 pb-16">
+      <h2 className="text-3xl sm:text-4xl lg:text-5xl mb-8">Explore by category</h2>
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+        {categories.map(([title, query, image], i) => (
+          <Link key={title} href={'/search?' + query}
+            className={`relative isolate overflow-hidden rounded-2xl flex items-end p-4 sm:p-6 group text-white h-48 lg:h-64 ${i < 2 ? 'md:col-span-3' : 'md:col-span-2'} ${i === 4 ? 'col-span-2' : ''}`}>
+            <Image src={`/images/prop_${image}.jpg`} alt="" fill sizes="(max-width: 768px) 60vw, 45vw"
+              className="-z-20 object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 to-transparent" />
+            <span className="text-xl sm:text-3xl font-serif">{title}</span>
+            <ArrowUpRight aria-hidden className="ml-auto shrink-0" size={20} />
+          </Link>
+        ))}
       </div>
     </section>
   );

@@ -29,7 +29,7 @@ export async function POST(
     // Verify property exists
     const property = await db.property.findUnique({
       where: { id: params.propertyId },
-      select: { seller: { select: { id: true, email: true, emailVerified: true } } },
+      select: { status: true, seller: { select: { id: true, email: true, emailVerified: true } } },
     });
 
     if (!property) {
@@ -37,6 +37,10 @@ export async function POST(
         { error: "Property not found" },
         { status: 404 }
       );
+    }
+
+    if (property.status !== "ACTIVE") {
+      return NextResponse.json({ error: "This listing is no longer available" }, { status: 409 });
     }
 
     const lead = await db.lead.create({

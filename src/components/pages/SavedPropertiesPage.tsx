@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import AccountNav from '@/components/layout/AccountNav';
+import Comparison from '@/components/property/Comparison';
 import Link from 'next/link';
 import { ArrowLeft, Heart } from 'lucide-react';
 import PropertyCard from '@/components/property/PropertyCard';
@@ -8,13 +11,16 @@ import { useApp } from '@/store/PropertyContext';
 export default function SavedPropertiesPage() {
   const { getSavedProperties, savedLoading, savedError } = useApp();
   const saved = getSavedProperties();
+  const [selection, setSelection] = useState<string[]>([]);
+  const selected = saved.filter(item => selection.includes(item.id));
 
   return (
-    <main className="min-h-screen bg-cream pt-20 lg:pt-24">
+    <div className="min-h-screen bg-cream pt-16 pb-28 max-w-[1440px] mx-auto">
       <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
+        <AccountNav />
         <div className="flex items-center gap-4 mb-8">
           <Link
-            href="/"
+            href="/" aria-label="Home"
             className="flex items-center gap-2 text-sm font-medium text-charcoal hover:text-crimson transition-colors"
           >
             <ArrowLeft size={18} />
@@ -27,6 +33,13 @@ export default function SavedPropertiesPage() {
           </div>
         </div>
 
+        {saved.length > 1 && (
+          <div className="mb-5 flex gap-4 text-sm flex-wrap">
+            <p>Select up to three properties to compare ({selected.length}/3)</p>
+            {selected.length > 0 && <button className="text-crimson underline" onClick={() => setSelection([])}>Clear selection</button>}
+          </div>
+        )}
+        {selected.length > 1 && <Comparison items={selected} />}
         {savedLoading ? <p role="status">Loading saved properties…</p> : savedError && !saved.length ? <p>{savedError}</p> : saved.length === 0 ? (
           <div className="text-center py-20">
             <Heart size={48} className="mx-auto text-charcoal/20 mb-4" />
@@ -44,11 +57,24 @@ export default function SavedPropertiesPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {saved.map((property, i) => (
-              <PropertyCard key={property.id} property={property} index={i} />
+              <div key={property.id} className="min-w-0">
+                <PropertyCard property={property} index={i} />
+                {saved.length > 1 && (
+                  <label className="flex gap-2 py-3 items-center text-sm cursor-pointer">
+                    <input type="checkbox" aria-label={`Compare ${property.title}`} className="accent-crimson size-4"
+                      checked={selection.includes(property.id)}
+                      disabled={selected.length >= 3 && !selection.includes(property.id)}
+                      onChange={event => setSelection(event.target.checked
+                        ? [...selected.map(item => item.id), property.id]
+                        : selection.filter(id => id !== property.id))} />
+                    Compare
+                  </label>
+                )}
+              </div>
             ))}
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

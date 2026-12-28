@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Plus, Menu, X, Home, Heart, User } from 'lucide-react';
+import { UserAvatarMenu } from './UserAvatarMenu';
 import { useApp } from '@/store/PropertyContext';
 
 export default function Navbar() {
@@ -20,28 +21,42 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [mobileMenuOpen]);
+
+  const hasPageHeader = /^\/(property|properties|edit)\//.test(pathname)
+    || pathname === '/dashboard' || pathname === '/post';
+
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }
 
-  const navBg = scrolled
+  const navBg = scrolled || mobileMenuOpen
     ? 'bg-surface-glass/95 backdrop-blur-md shadow-subtle'
     : isHome
       ? 'bg-transparent'
       : 'bg-cream/95 backdrop-blur-md';
 
-  const textColor = !scrolled && isHome ? 'text-cream' : 'text-charcoal';
+  const textColor = !scrolled && !mobileMenuOpen && isHome ? 'text-cream' : 'text-charcoal';
 
   const navLinks = [
     { label: 'Buy', to: '/search?type=Buy' },
     { label: 'Rent', to: '/search?type=Rent' },
-    { label: 'Sell', to: '/post' },
+    { label: 'PG', to: '/search?type=PG' },
     { label: 'About', to: '/about' },
   ];
 
   return (
     <>
-      <nav
+      {!hasPageHeader && <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${navBg}`}
       >
         <div className="w-full px-4 sm:px-6 lg:px-10">
@@ -65,18 +80,9 @@ export default function Navbar() {
             <div className="hidden lg:flex items-center gap-4">
               {state.isAuthenticated ? (
                 <>
-                  <Link
-                    href="/dashboard"
-                    className={`text-sm font-medium ${textColor} hover:opacity-70 transition-opacity`}
-                  >
-                    Dashboard
-                  </Link>
-                  <button
-                    onClick={logout}
-                    className={`text-sm font-medium ${textColor} hover:opacity-70 transition-opacity`}
-                  >
-                    Logout
-                  </button>
+                  <Link href="/saved" aria-label="Saved properties" className={textColor}><Heart size={20} /></Link>
+                  <Link href="/dashboard" className={`text-sm font-medium ${textColor} hover:opacity-70 transition-opacity`}>Dashboard</Link>
+                  <UserAvatarMenu name={state.currentUser?.name} email={state.currentUser?.email} image={state.currentUser?.avatar} />
                 </>
               ) : (
                 <Link
@@ -88,13 +94,15 @@ export default function Navbar() {
               )}
               <Link
                 href="/post"
-                className="bg-crimson text-white text-sm font-medium px-5 py-2.5 rounded hover:bg-crimson/90 transition-colors"
+                className="bg-crimson text-white text-sm font-medium px-5 py-2.5 rounded-full hover:bg-crimson/90 transition-colors"
               >
                 Post Property
               </Link>
             </div>
 
             <button
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className={`lg:hidden p-2 ${textColor}`}
             >
@@ -102,17 +110,17 @@ export default function Navbar() {
             </button>
           </div>
         </div>
-      </nav>
+      </nav>}
 
       <AnimatePresence>
-        {mobileMenuOpen && (
+        {!hasPageHeader && mobileMenuOpen && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed inset-0 z-40 bg-charcoal pt-20"
+            className="fixed inset-0 z-40 bg-charcoal pt-20 pb-28 overflow-y-auto"
           >
-            <div className="flex flex-col items-center gap-6 pt-10">
+            <div className="flex flex-col items-center gap-4 pt-6">
               {navLinks.map((link) => (
                 <Link
                   key={link.label}
@@ -126,6 +134,8 @@ export default function Navbar() {
               <div className="w-16 h-px bg-cream/20 my-4" />
               {state.isAuthenticated ? (
                 <>
+                  <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Profile</Link>
+                  <Link href="/saved" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Saved</Link>
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
@@ -182,7 +192,7 @@ export default function Navbar() {
             <Heart size={20} />
             <span className="text-[10px] font-medium">Saved</span>
           </Link>
-          <Link href={state.isAuthenticated ? '/dashboard' : '/login'} className={`flex flex-col items-center gap-0.5 ${pathname === '/dashboard' || pathname === '/login' || pathname === '/signup' ? 'text-crimson' : 'text-charcoal/50'}`}>
+          <Link href={state.isAuthenticated ? '/profile' : '/login'} className={`flex flex-col items-center gap-0.5 ${pathname === '/profile' || pathname === '/login' || pathname === '/signup' ? 'text-crimson' : 'text-charcoal/50'}`}>
             <User size={20} />
             <span className="text-[10px] font-medium">Profile</span>
           </Link>

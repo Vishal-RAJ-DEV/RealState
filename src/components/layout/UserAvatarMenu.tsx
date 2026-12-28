@@ -39,27 +39,33 @@ export function UserAvatarMenu({
   const { logout } = useApp();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
+      <DropdownMenuTrigger aria-label="Account menu" className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
         <Avatar className="h-9 w-9">
-          <AvatarImage src={image ?? undefined} alt={name ?? ""} />
-          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+          <AvatarImage src={image || undefined} alt={name ?? ""} />
+          <AvatarFallback className="bg-crimson font-semibold text-white">
             {getInitials(name ?? "")}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <div className="px-2 py-1.5">
-          <p className="text-sm font-medium">{name ?? "User"}</p>
+          <p className="text-sm font-medium truncate">{name ?? "User"}</p>
           <p className="truncate text-xs text-muted-foreground">{email ?? ""}</p>
         </div>
         <DropdownMenuItem asChild>
-          <Link href="#" className="cursor-pointer">
+          <Link href="/profile" className="cursor-pointer">My profile</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/inquiries" className="cursor-pointer">Sent inquiries</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard" className="cursor-pointer">
             <User className="mr-2 h-4 w-4" />
-            My Profile
+            Dashboard
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="#" className="cursor-pointer">
+          <Link href="/saved" className="cursor-pointer">
             Saved Properties
           </Link>
         </DropdownMenuItem>

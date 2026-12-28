@@ -7,11 +7,11 @@ import StatsSection from '@/sections/StatsSection';
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen">
+    <div className="min-h-screen">
       <HeroSection />
       <FeaturedSection />
       <CategoriesMarquee />
       <StatsSection />
-    </main>
+    </div>
   );
 }

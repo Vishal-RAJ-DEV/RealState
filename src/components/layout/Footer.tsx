@@ -7,12 +7,12 @@ import { usePathname } from 'next/navigation';
 export default function Footer() {
   const pathname = usePathname();
 
-  if (pathname === '/login' || pathname === '/signup') {
+  if (pathname === '/login' || pathname === '/signup' || pathname === '/post' || pathname.startsWith('/edit/')) {
     return null;
   }
 
   return (
-    <footer className="bg-charcoal text-cream relative overflow-hidden">
+    <footer className="bg-charcoal text-cream pb-40 lg:pb-0 relative overflow-hidden">
       <motion.div
         initial={{ rotateX: -30, opacity: 0 }}
         whileInView={{ rotateX: 0, opacity: 1 }}
@@ -109,11 +109,7 @@ export default function Footer() {
             <p className="text-sm text-cream/40">
               &copy; {new Date().getFullYear()} PropFinder. All rights reserved.
             </p>
-            <div className="flex items-center gap-6">
-              <a href="#" className="text-sm text-cream/40 hover:text-cream transition-colors">Instagram</a>
-              <a href="#" className="text-sm text-cream/40 hover:text-cream transition-colors">Twitter</a>
-              <a href="#" className="text-sm text-cream/40 hover:text-cream transition-colors">LinkedIn</a>
-            </div>
+            <a href="#top" className="text-sm text-cream/70 hover:text-cream">Back to top ↑</a>
           </div>
         </div>
       </div>

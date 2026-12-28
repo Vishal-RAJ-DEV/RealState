@@ -1,5 +1,17 @@
-import SearchPage from "@/components/pages/SearchPage"
+import SearchPage from '@/components/pages/SearchPage';
+import { db } from '@/lib/prisma';
 
-export default function Page() {
-  return <SearchPage />
+export const dynamic = 'force-dynamic';
+export const metadata = {
+  title: 'Search properties',
+  description: 'Explore homes, plots and PG rooms by location, price and amenities.',
+};
+
+export default async function Page() {
+  const rows = await db.property.groupBy({
+    by: ['city'],
+    where: { status: 'ACTIVE' },
+    orderBy: { city: 'asc' },
+  });
+  return <SearchPage cities={rows.map(row => row.city)} />;
 }
