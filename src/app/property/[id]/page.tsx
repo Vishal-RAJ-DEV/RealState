@@ -7,7 +7,7 @@ import { mapPropertyToFrontend } from '@/lib/property-mapper';
 import PropertyDetailPage from '@/components/pages/PropertyDetailPage';
 
 export const dynamic = 'force-dynamic';
-type Props = { params: { id: string } };
+type Props = { params: Promise<{ id: string }> };
 
 // Share a read between metadata and rendering without caching listings across requests.
 const listing = cache(async (id: string) => {
@@ -17,7 +17,7 @@ const listing = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const property = await listing(params.id);
+  const property = await listing((await params).id);
   const title = property.title + ' · ' + property.location;
   const description = property.description.replace(/\s+/g, ' ').slice(0, 160);
   const url = '/property/' + encodeURIComponent(property.id);
@@ -29,6 +29,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Page({ params }: Props) {
-  const property = await listing(params.id);
+  const property = await listing((await params).id);
   return <PropertyDetailPage key={property.id} property={property} />;
 }

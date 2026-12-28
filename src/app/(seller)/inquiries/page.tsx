@@ -9,10 +9,10 @@ import { statusLabels } from '@/lib/listing-values';
 export const metadata = { title: 'Sent inquiries' };
 const size = 12;
 
-export default async function Inquiries({ searchParams }: { searchParams: { page?: string } }) {
+export default async function Inquiries({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const user = await getCurrentDbUser();
   if (!user) redirect('/login');
-  const requested = Number(searchParams.page);
+  const requested = Number((await searchParams).page);
   const page = Number.isInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
   // Never associate guest inquiries by an unverified email or expose seller notes.
   const rows = await db.lead.findMany({

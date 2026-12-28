@@ -8,15 +8,14 @@ import { db } from "@/lib/prisma";
 import { leadSchema } from "@/lib/validations";
 
 type LeadRouteContext = {
-  params: {
-    propertyId: string;
-  };
+  params: Promise<{ propertyId: string }>;
 };
 
 export async function POST(
   request: Request,
   { params }: LeadRouteContext,
 ) {
+  const { propertyId } = await params;
   try {
     const user = await getCurrentDbUser();
     
@@ -28,7 +27,7 @@ export async function POST(
 
     // Verify property exists
     const property = await db.property.findUnique({
-      where: { id: params.propertyId },
+      where: { id: propertyId },
       select: { status: true, seller: { select: { id: true, email: true, emailVerified: true } } },
     });
 
@@ -45,7 +44,7 @@ export async function POST(
 
     const lead = await db.lead.create({
       data: {
-        propertyId: params.propertyId,
+        propertyId,
         buyerId,
         name: validated.name,
         phone: validated.phone,

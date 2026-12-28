@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { useEffect, useState } from 'react';
+import { useLocationHash } from '@/hooks/use-location-hash';
+import { useState } from 'react';
 import { passwordSchema } from '@/lib/account';
 
 const labels = {
@@ -17,14 +18,12 @@ export default function AccountForm({ action }: { action: keyof typeof labels })
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [visible, setVisible] = useState(false);
-  const [missingLink, setMissingLink] = useState(false);
+  const hash = useLocationHash();
   const password = action === 'reset' || action === 'change' || action === 'setup';
   const requiresLink = action === 'reset' || action === 'verify' || action === 'setup';
   const emailOnly = action === 'requestSetup' || action === 'resend';
 
-  useEffect(() => {
-    if (requiresLink) setMissingLink(!/^#[a-f0-9]{64}$/.test(window.location.hash));
-  }, [requiresLink]);
+  const missingLink = requiresLink && hash !== null && !/^#[a-f0-9]{64}$/.test(hash);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
