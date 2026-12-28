@@ -8,17 +8,23 @@ declare module "next-auth" {
       name: string;
       email: string;
       phone?: string;
+      verified: boolean;
+      hasPassword: boolean;
       image?: string;
     };
   }
   interface User {
     phone?: string;
+    sessionVersion?: number;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
+    verified?: boolean;
+    hasPassword?: boolean;
     id: string;
     phone?: string;
+    sessionVersion?: number;
   }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -74,7 +75,7 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
         redirect: false,
       });
       if (!result?.ok || result.error) {
-        setServerError(isLogin ? 'Invalid email or password. Please try again.' : 'Account created. Please log in.');
+        setServerError(isLogin ? 'Check your email and password. After repeated attempts, wait 15 minutes.' : 'Account created. Please log in.');
         if (!isLogin) setIsLogin(true);
         return;
       }
@@ -205,9 +206,9 @@ export default function AuthPage({ googleEnabled, defaultTab = 'login' }: AuthPa
 
               {isLogin && (
                 <div className="text-right">
-                  <button type="button" className="text-xs text-crimson hover:underline">
+                  <Link href="/account/forgot" className="text-xs text-crimson hover:underline">
                     Forgot password?
-                  </button>
+                  </Link>
                 </div>
               )}
 

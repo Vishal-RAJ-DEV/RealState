@@ -138,7 +138,11 @@ test("May upgrade preserves detail fields, quarantined rows, leads and saves", a
     WHERE "propertyId"='old'`), [{ bedrooms: 2, bathrooms: 0, builtUpArea: 900 }]);
   assert.deepEqual(await db.query('SELECT area,"areaUnit","plotType" FROM "PlotDetails"'),
     [{ area: 600, areaUnit: "SQ_FT", plotType: "UNSPECIFIED" }]);
-  assert.deepEqual(await db.query('SELECT * FROM "Lead" UNION ALL SELECT * FROM propfinder_legacy.leads ORDER BY id'), leads);
+  const fields = 'id, "propertyId", "buyerId", name, phone, email, message, "createdAt"';
+  assert.deepEqual(await db.query(`SELECT ${fields} FROM "Lead"
+    UNION ALL SELECT ${fields} FROM propfinder_legacy.leads ORDER BY id`), leads);
+  assert.deepEqual(await db.query(`SELECT id FROM "Lead" WHERE status <> 'NEW' OR "readAt" IS NOT NULL`), []);
+  assert.deepEqual(await db.query('SELECT id FROM "User" WHERE "sessionVersion" <> 0'), []);
   assert.deepEqual(await db.query('SELECT * FROM "SavedProperty" UNION ALL SELECT * FROM propfinder_legacy.saves ORDER BY id'), saves);
   await db.query('UPDATE "Property" SET views=1');
   db.deploy();
@@ -178,4 +182,70 @@ test("an unexpected dependency rolls back capture and the migration gap blocks w
   await db.query(capture);
   await assert.rejects(db.query('UPDATE "Property" SET views=1'), /upgrade in progress/);
   assert.deepEqual(await db.query("SELECT id FROM propfinder_legacy.listings"), [{ id: "v" }]);
+});
+
+test("one-time account links, password changes and shared rate limits", async t => {
+  const instance = await database(t, "account_actions");
+  instance.deploy();
+  const env = { ...process.env };
+  const fetch = global.fetch;
+  process.env.DATABASE_URL = base + "account_actions";
+  process.env.NEXTAUTH_URL = "http://localhost:3000";
+  process.env.RESEND_API_KEY = "test-only";
+  process.env.EMAIL_FROM = "app@example.test";
+  const mail = [];
+  global.fetch = async (url, init) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    mail.push(JSON.parse(init.body));
+    return new Response("{}", { status: 200 });
+  };
+  require("ts-node").register({
+    transpileOnly: true, compilerOptions: { module: "CommonJS", moduleResolution: "Node" },
+  });
+  const { db } = require("../src/lib/prisma");
+  t.after(async () => {
+    global.fetch = fetch;
+    for (const key of ["DATABASE_URL", "NEXTAUTH_URL", "RESEND_API_KEY", "EMAIL_FROM"]) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
+    await db.$disconnect();
+  });
+  const { allow } = require("../src/lib/limits");
+  const { sendLink, redeem, changePassword } = require("../src/lib/account-actions");
+  const user = await db.user.create({ data: { name: "Demo", email: "demo@example.test" } });
+  async function link(purpose) {
+    assert.equal(await sendLink(user, purpose), true);
+    const { to, text } = mail.at(-1);
+    assert.deepEqual(to, [user.email]);
+    assert.ok(text.includes("http://localhost:3000/account/" + purpose + "#"));
+    const secret = text.match(/#([a-f0-9]{64})/)[1];
+    assert.equal(await db.verificationToken.count({ where: { token: secret } }), 0);
+    return secret;
+  }
+  const verify = await link("verify");
+  assert.equal(await redeem(verify, "new password"), false);
+  assert.equal(await redeem(verify), true);
+  assert.equal(await redeem(verify), false);
+  const expired = await link("reset");
+  await db.verificationToken.updateMany({ data: { expires: new Date(0) } });
+  assert.equal(await redeem(expired, "new password"), false);
+  const one = await link("reset");
+  const two = await link("reset");
+  assert.equal(await redeem(one), false);
+  const outcomes = await Promise.all([one, two].map(token => redeem(token, "new password")));
+  assert.equal(outcomes.filter(Boolean).length, 1);
+  const stale = await link("reset");
+  assert.equal(await changePassword(user.id, "wrong password", "next password"), false);
+  assert.equal(await changePassword(user.id, "new password", "next password"), true);
+  assert.equal(await redeem(stale, "old password"), false);
+  const current = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  assert.ok(current.emailVerified);
+  assert.equal(current.sessionVersion, 2);
+  const attempts = await Promise.all(Array.from({ length: 8 }, () => allow("reset", user.email, 3)));
+  assert.equal(attempts.filter(Boolean).length, 3);
+  assert.equal(await allow("reset", user.email.toUpperCase(), 3), false);
+  assert.equal(await allow("login", user.email, 3), true);
+  await db.authLimit.updateMany({ data: { expires: new Date(0) } });
+  assert.equal(await allow("reset", user.email, 3), true);
 });

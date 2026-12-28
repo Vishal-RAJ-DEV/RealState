@@ -16,6 +16,7 @@ model User {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   emailVerified   DateTime?
+  sessionVersion  Int             @default(0)
   accounts        Account[]
   leads           Lead[]
   properties      Property[]
@@ -106,7 +107,23 @@ model PGDetails {
   property          Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 }
 
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+model AuthLimit {
+  key       String   @id
+  attempts  Int
+  expires   DateTime
+
+  @@index([expires])
+}
+
 model Lead {
+  status     LeadStatus @default(NEW)
+  readAt     DateTime?
   id         String   @id @default(cuid())
   propertyId String
   buyerId    String?
@@ -162,6 +179,7 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+  @@index([expires])
 }
 
 enum PropertyType {

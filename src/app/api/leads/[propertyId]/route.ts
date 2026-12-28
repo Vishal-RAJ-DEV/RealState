@@ -1,3 +1,5 @@
+import { mailOrigin, sendEmail } from "@/lib/mail";
+import { allow } from "@/lib/limits";
 import { invalidBody } from "@/lib/api-errors";
 import { ZodError } from "zod";
 import { NextResponse } from "next/server";
@@ -27,6 +29,7 @@ export async function POST(
     // Verify property exists
     const property = await db.property.findUnique({
       where: { id: params.propertyId },
+      select: { seller: { select: { id: true, email: true, emailVerified: true } } },
     });
 
     if (!property) {
@@ -47,8 +50,21 @@ export async function POST(
       },
     });
 
+    // In-app notifications are persisted with the inquiry. Email is best effort.
+    const origin = mailOrigin();
+    if (origin && property.seller.emailVerified) {
+      try {
+        if (await allow("alert", property.seller.id, 5)) {
+          await sendEmail(property.seller.email, "New inquiry · PropFinder",
+            `A buyer contacted you about a listing. View your inquiries at ${origin}/dashboard#inquiries`);
+        }
+      } catch {
+        console.error("Inquiry notification unavailable");
+      }
+    }
+
     return NextResponse.json(
-      { 
+      {
         message: "Your inquiry has been sent", 
         lead: {
           id: lead.id,

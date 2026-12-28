@@ -33,7 +33,7 @@ export async function googleAccount(providerAccountId: string, email: string, na
       select: { password: true, accounts: { where: { provider }, select: { id: true } } },
     });
     if (!canLinkGoogle(!!user.password, user.accounts.length)) return null;
-    await db.account.create({ data: { ...account, userId: existing.id } });
+    await db.user.update({ where: { id: existing.id }, data: { emailVerified: new Date(), accounts: { create: account } } });
     return existing.id;
   }
   const user = await db.user.create({
