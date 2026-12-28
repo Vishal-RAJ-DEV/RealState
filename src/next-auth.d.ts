@@ -8,6 +8,7 @@ declare module "next-auth" {
       name: string;
       email: string;
       phone?: string;
+      googleSession: boolean;
       verified: boolean;
       hasPassword: boolean;
       image?: string;
@@ -21,6 +22,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    googleSession?: boolean;
     verified?: boolean;
     hasPassword?: boolean;
     id: string;

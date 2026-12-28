@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { emailSchema, passwordSchema } from "@/lib/account";
-import { changePassword, redeem, sendLink } from "@/lib/account-actions";
+import { changePassword, finishSetup, redeem, requestSetup, sendLink } from "@/lib/account-actions";
 import { findAccount } from "@/lib/account-store";
 import { invalidBody, unauthorized } from "@/lib/api-errors";
 import { getCurrentDbUser } from "@/lib/current-user";
@@ -13,6 +13,8 @@ const token = z.string().regex(/^[a-f0-9]{64}$/, "Invalid link");
 const input = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("forgot"), email: emailSchema }),
   z.strictObject({ action: z.literal("resend") }),
+  z.strictObject({ action: z.literal("requestSetup") }),
+  z.strictObject({ action: z.literal("setup"), token, password: passwordSchema }),
   z.strictObject({ action: z.literal("verify"), token }),
   z.strictObject({ action: z.literal("reset"), token, password: passwordSchema }),
   z.strictObject({ action: z.literal("change"), current: z.string().min(1), password: passwordSchema }),
@@ -25,6 +27,9 @@ const unavailable = () => fail("Email delivery is unavailable. Please try again 
 
 export async function POST(request: Request) {
   try {
+    if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      return fail("Expected a JSON request.", 415);
+    }
     const parsed = input.safeParse(await request.json());
     if (!parsed.success) return fail(parsed.error.issues[0].message);
     const data = parsed.data;
@@ -38,7 +43,7 @@ export async function POST(request: Request) {
         });
         if (user?.password) await sendLink(user, "reset");
       }
-      return success("If you have a password account, check your email for a reset link. Google users can sign in with Google.");
+      return success("If you have a password account, check your email for a reset link. If you joined with Google, sign in with Google and open Dashboard → Account security to set a password.");
     }
     if (data.action === "verify" || data.action === "reset") {
       const reset = data.action === "reset";
@@ -49,6 +54,26 @@ export async function POST(request: Request) {
     }
     const user = await getCurrentDbUser();
     if (!user) return unauthorized();
+    if (data.action === "requestSetup" || data.action === "setup") {
+      if (!user.googleSession || !user.verified) {
+        return fail("Sign in again with your verified Google account to set a password.", 403);
+      }
+      if (user.hasPassword) return fail("You already have a password. Use Change password instead.", 409);
+      if (data.action === "requestSetup") {
+        if (!mailOrigin()) return unavailable();
+        if (!await allow("setup-email", user.id, 3)) return wait();
+        const result = await requestSetup(user);
+        if (result === "ineligible") return fail("Sign in again with Google before requesting a link.", 403);
+        return result === "sent"
+          ? success("Check your email. Open the link in this browser within 15 minutes.")
+          : unavailable();
+      }
+      if (!await allow("setup-confirm", user.id, 5)) return wait();
+      if (!await finishSetup(user, data.token, data.password)) {
+        return fail("This link is invalid, expired, used or belongs to another account. Request a new link from your dashboard.");
+      }
+      return success("Password set. Sign in again with Google or your email and password.");
+    }
     if (data.action === "resend") {
       if (user.verified) return success("Email already verified.");
       if (!mailOrigin()) return unavailable();

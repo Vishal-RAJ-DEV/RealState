@@ -33,3 +33,15 @@ Verification links last 24 hours. Password reset links last 30 minutes. A succes
 ## Local checks
 
 Run `npm run test:account`, `npm run test:properties`, `npm run test:search`, `npm run lint` and `npm run build`. Run `npm run test:database` with PostgreSQL tools on PATH or PG_BIN set. This starts a disposable cluster and captures email in memory. For delivery testing, use a staging account and an inbox you control.
+
+## Adding a password to an existing Google account (Phase 5.1)
+
+This uses the Phase 5 schema. No additional migration or manual change to a user row is required. Configure Google sign-in and the email settings above. After upgrading, sign out and sign back in with Google once so the session records the sign-in method.
+
+1. Open **Dashboard → Account security** and confirm the displayed email address.
+2. Select **Set password**. Open the email link in the browser signed into the same Google account within 15 minutes. If the email app opens a different browser, reopen the original link in the signed-in browser.
+3. Enter and confirm a new password, then select **Save password**. Sign in again with either Google or the new password. Check that saved listings and seller data remain under the same account.
+
+Setup requires a Google session, a linked Google identity and a verified address. The recipient cannot use this flow to replace an existing password. Completing setup invalidates old sessions and remaining setup links. Each account can request three setup emails and make five setup submissions per 15-minute window. If a request fails, check server logs for a provider rejection status or a network error. Never share the full link, API keys or session cookies.
+
+**Forgot password** remains for accounts with an existing password. Its public confirmation is intentionally generic. An account created with Google can use it after setting a password.

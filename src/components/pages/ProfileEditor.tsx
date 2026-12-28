@@ -68,7 +68,12 @@ export default function ProfileEditor() {
         <div className="bg-white rounded-xl p-4 mt-2 grid gap-4">
           <p className="break-all">{data.user.email} · {data.user.verified ? 'Verified' : 'Unverified'}</p>
           {!data.user.verified && <AccountForm action="resend" />}
-          {data.user.hasPassword && <AccountForm action="change" />}
+          {data.user.hasPassword ? <AccountForm action="change" /> : data.user.verified && (
+            data.user.googleSession ? <>
+              <p>Add a password and keep Google sign-in. We’ll email you a one-time link valid for 15 minutes.</p>
+              <AccountForm action="requestSetup" />
+            </> : <p>Sign out and sign in again with Google to enable password setup.</p>
+          )}
         </div>
       </details>
       {message && <p role="status" className="mt-2">{message}</p>}
