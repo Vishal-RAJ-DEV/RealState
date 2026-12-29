@@ -1,3 +1,7 @@
+import { verifyProduction } from "./scripts/production-config.mjs";
+
+if (process.env.VERCEL_ENV === "production") verifyProduction(process.env);
+
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   poweredByHeader: false,

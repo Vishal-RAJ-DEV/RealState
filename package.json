@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:production": "node scripts/check-production.mjs",
+    "build:production": "npm run check:production && next build",
     "start": "next start",
     "lint": "eslint src",
     "test:database": "node --test tests/database.test.cjs",
@@ -19,6 +21,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@next/env": "16.5.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@radix-ui/react-accordion": "^1.2.12",
