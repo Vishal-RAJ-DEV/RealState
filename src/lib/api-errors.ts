@@ -1,3 +1,4 @@
+import { reportError } from "./monitoring";
 import { NextResponse } from "next/server";
 
 export function invalidBody() {
@@ -16,7 +17,6 @@ export function rateLimited() {
 // Log a stable event name and correlation ID only. Provider and Prisma errors
 // can contain contact details, tokens and database connection information.
 export function serverError(event: string, message: string, status: 500 | 502 = 500) {
-  const requestId = crypto.randomUUID();
-  console.error(JSON.stringify({ level: "error", event, status, requestId }));
+  const requestId = reportError(event, status);
   return NextResponse.json({ error: message, requestId }, { status, headers: { "X-Request-Id": requestId } });
 }

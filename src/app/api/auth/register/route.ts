@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/monitoring";
 import { invalidBody, serverError } from "@/lib/api-errors";
 import { sendLink } from "@/lib/account-actions";
 import { allow } from "@/lib/limits";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await sendLink(user, "verify").catch(() => console.error("Verification email unavailable"));
+    await sendLink(user, "verify").catch(() => reportError("mail.verification"));
     return NextResponse.json(
       { message: "Account created successfully", user },
       { status: 201 }

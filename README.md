@@ -4,6 +4,7 @@ See [Public pages, listing behavior and browser tests](docs/site-completion.md) 
 See [Dependency upgrades and verification](docs/dependency-security.md) for Phase 7A.
 See [Backend reliability and photo cleanup](docs/backend-reliability.md) for Phase 7B.
 See [Frontend performance and search visibility](docs/frontend-performance.md) for Phase 7C.
+See [Production checks, health probes and incident response](docs/production.md) for Phase 7D.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

@@ -1,3 +1,4 @@
+import { reportError } from "./monitoring";
 export function mailOrigin() {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return null;
   try {
@@ -19,9 +20,9 @@ export async function sendEmail(to: string, subject: string, text: string) {
     });
     if (response.ok) return true;
     // Keep recipient addresses, provider payloads, credentials and links out of logs.
-    console.error("Email provider rejected request", response.status);
+    reportError("mail.rejected", response.status);
   } catch {
-    console.error("Email provider could not be reached");
+    reportError("mail.unreachable");
   }
   return false;
 }

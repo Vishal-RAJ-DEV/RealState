@@ -49,11 +49,20 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm test
+      - name: Validate production configuration with disposable credentials
+        env:
+          NEXTAUTH_URL: https://app.example.org
+        run: npm run check:production
       - run: npm run build
       - name: Verify migrations and generate local fixtures
         env:
           ALLOW_DEMO_SEED: "yes"
         run: |
+          node_modules/.bin/next start -H 127.0.0.1 -p 3317 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --retry 12 --retry-connrefused --retry-delay 2 "$NEXTAUTH_URL/api/health/live" -o /dev/null
+          node tests/health.cjs unavailable
           npx prisma migrate deploy
           npx prisma migrate status
           npx prisma db seed
@@ -68,4 +77,5 @@ jobs:
           server=$!
           trap 'kill "$server" || true' EXIT
           curl --fail --retry 12 --retry-connrefused --retry-delay 2 "$NEXTAUTH_URL/about" -o /dev/null
+          node tests/health.cjs ready
           python tests/site_browser.py

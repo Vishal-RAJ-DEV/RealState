@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/monitoring";
 import { invalidBody, rateLimited, serverError } from "@/lib/api-errors";
 import { mailOrigin, sendEmail } from "@/lib/mail";
 import { allow } from "@/lib/limits";
@@ -58,7 +59,7 @@ export async function POST(
             `A buyer contacted you about a listing. View your inquiries at ${origin}/dashboard#inquiries`);
         }
       } catch {
-        console.error("Inquiry notification unavailable");
+        reportError("mail.inquiry");
       }
     }
 
