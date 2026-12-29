@@ -141,6 +141,10 @@ function Navigation({ pathname }: { pathname: string }) {
             <div className="w-16 h-px bg-cream/20 my-4" />
             {state.isAuthenticated ? (
               <>
+                {state.canViewAdmin && (
+                  <Link href="/admin" prefetch={false} onClick={() => setMobileMenuOpen(false)}
+                    className="text-cream text-2xl font-serif hover:text-crimson transition-colors">Administration</Link>
+                )}
                 <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Profile</Link>
                 <Link href="/saved" onClick={() => setMobileMenuOpen(false)} className="text-cream text-2xl font-serif">Saved</Link>
                 <Link

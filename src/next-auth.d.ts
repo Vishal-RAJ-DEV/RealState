@@ -1,9 +1,11 @@
+import type { UserRole } from "@prisma/client";
 import "next-auth";
 import "next-auth/jwt";
 
 declare module "next-auth" {
   interface Session {
     user: {
+      role: UserRole;
       id: string;
       name: string;
       email: string;
@@ -22,6 +24,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    role?: UserRole;
     googleSession?: boolean;
     verified?: boolean;
     hasPassword?: boolean;

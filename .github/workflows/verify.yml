@@ -79,3 +79,4 @@ jobs:
           curl --fail --retry 12 --retry-connrefused --retry-delay 2 "$NEXTAUTH_URL/about" -o /dev/null
           node tests/health.cjs ready
           python tests/site_browser.py
+          python tests/admin_browser.py

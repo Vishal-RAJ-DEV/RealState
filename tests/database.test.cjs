@@ -143,6 +143,7 @@ test("May upgrade preserves detail fields, quarantined rows, leads and saves", a
     UNION ALL SELECT ${fields} FROM propfinder_legacy.leads ORDER BY id`), leads);
   assert.deepEqual(await db.query(`SELECT id FROM "Lead" WHERE status <> 'NEW' OR "readAt" IS NOT NULL`), []);
   assert.deepEqual(await db.query('SELECT id FROM "User" WHERE "sessionVersion" <> 0'), []);
+  assert.deepEqual(await db.query(`SELECT id FROM "User" WHERE role <> 'USER'`), []);
   assert.deepEqual(await db.query('SELECT * FROM "SavedProperty" UNION ALL SELECT * FROM propfinder_legacy.saves ORDER BY id'), saves);
   await db.query('UPDATE "Property" SET views=1');
   db.deploy();
@@ -422,4 +423,29 @@ test("managed photos survive listing edits and cleanup races", async t => {
       assert.ok(names.includes(index), index);
     }
   });
+});
+
+test("Phase 7D upgrade preserves users and invalidates sessions only on role transitions", async t => {
+  const db = await database(t, "admin_upgrade");
+  const dir = join(root, "before_roles");
+  cpSync("prisma.config.ts", join(dir, "prisma.config.ts"));
+  cpSync("prisma", join(dir, "prisma"), {
+    recursive: true,
+    filter: path => !path.endsWith("20261229000100_admin_roles"),
+  });
+  db.deploy(dir);
+  await db.query(owner);
+  await db.query(`UPDATE "User" SET "sessionVersion" = 3, "emailVerified" = now()`);
+  db.deploy();
+  async function verify(role, version) {
+    assert.deepEqual(await db.query('SELECT id, role, "sessionVersion" FROM "User"'),
+      [{ id: "u", role, sessionVersion: version }]);
+  }
+  await verify("USER", 3);
+  await db.query(`UPDATE "User" SET role = 'ADMIN'`);
+  await verify("ADMIN", 4);
+  await db.query(`UPDATE "User" SET role = 'ADMIN', name = 'Updated'`);
+  await verify("ADMIN", 4);
+  await db.query(`UPDATE "User" SET role = 'USER'`);
+  await verify("USER", 5);
 });

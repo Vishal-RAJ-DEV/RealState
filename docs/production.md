@@ -1,6 +1,6 @@
 # Production readiness
 
-Phase 7D adds no migration. Keep all ten migrations through Phase 7B.
+Phase 7D adds no migration. Phase 8A requires the eleventh migration before deployment. See [admin access](admin-access.md).
 Run the existing local development commands with localhost as usual.
 
 ## Release checklist

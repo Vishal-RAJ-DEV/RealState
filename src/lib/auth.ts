@@ -53,12 +53,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Re-read server-owned fields on every session check, including client update().
       const id = user?.id ?? token.id;
       if (!id || typeof id !== "string") return null;
-      const profile = await db.user.findUnique({ where: { id }, select: { ...publicProfile, sessionVersion: true, emailVerified: true, password: true } });
+      const profile = await db.user.findUnique({
+        where: { id },
+        select: { ...publicProfile, role: true, sessionVersion: true, emailVerified: true, password: true },
+      });
       if (!profile) return null;
       const version = user ? user.sessionVersion ?? profile.sessionVersion : token.sessionVersion ?? 0;
       if (version !== profile.sessionVersion) return null;
       return {
         ...token,
+        role: profile.role,
         googleSession: account ? account.provider === "google" : token.googleSession === true,
         sessionVersion: version, verified: !!profile.emailVerified, hasPassword: !!profile.password,
         id, sub: id, name: profile.name, email: profile.email,
@@ -66,6 +70,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       };
     },
     async session({ session, token }) {
+      session.user.role = token.role ?? "USER";
       session.user.googleSession = token.googleSession === true;
       session.user.verified = !!token.verified;
       session.user.hasPassword = !!token.hasPassword;

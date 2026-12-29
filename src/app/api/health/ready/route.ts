@@ -12,7 +12,7 @@ const ready = createReadiness(async () => {
   await db.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL statement_timeout = '1000ms'`;
     await tx.$queryRaw`
-      SELECT u."sessionVersion", p.status, l."readAt", a.deleting
+      SELECT u."sessionVersion", u.role, p.status, l."readAt", a.deleting
       FROM "User" u, "Property" p, "Lead" l, "PhotoUpload" a LIMIT 0`;
   }, { maxWait: 1000, timeout: 1800 });
 });

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
+import { can } from '@/lib/permissions';
 import type { Property, User } from '@/types';
 
 interface SavedData {
@@ -110,7 +111,7 @@ function useListings() {
 
   const own = userId && saved?.userId === userId ? saved : undefined;
   return {
-    state: { currentUser, isAuthenticated: !!currentUser, savedProperties: own?.savedIds ?? [] },
+    state: { currentUser, canViewAdmin: can(user, "overview:read"), isAuthenticated: !!currentUser, savedProperties: own?.savedIds ?? [] },
     savedLoading: status === 'loading' || (!!userId && !own?.properties && !savedError),
     savedError, refreshSaved, toggleSave, logoutError,
     logout: async () => {

@@ -36,7 +36,7 @@ export function UserAvatarMenu({
   email,
   image,
 }: UserAvatarMenuProps) {
-  const { logout } = useApp();
+  const { logout, state } = useApp();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Account menu" className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
@@ -69,6 +69,11 @@ export function UserAvatarMenu({
             Saved Properties
           </Link>
         </DropdownMenuItem>
+        {state.canViewAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin" prefetch={false} className="cursor-pointer">Administration</Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="cursor-pointer text-red-600 focus:text-red-600"

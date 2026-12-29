@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "check:production": "node scripts/check-production.mjs",
+    "admin:role": "node scripts/admin-role.mjs",
     "build:production": "npm run check:production && next build",
     "start": "next start",
     "lint": "eslint src",
